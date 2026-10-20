@@ -1708,6 +1708,8 @@
   "checkout_description": "Wählen Sie Ihr Paket und schließen Sie die Zahlung ab.",
   "checkout_packages": "Pakete",
   "checkout_payment_info": "Zahlungsinformationen",
+  "BILLING_LEGAL_APPROVAL_REQUIRED": "Zahlungen sind derzeit nicht verfügbar. Die für den Produktivbetrieb erforderliche rechtliche Freigabe steht noch aus. Bitte versuchen Sie es später erneut.",
+  "BILLING_TERMS_ACCEPTANCE_REQUIRED": "Bitte lesen und akzeptieren Sie die Kaufbedingungen, um fortzufahren.",
   "checkout_invoice_info": "Rechnungsinformationen",
   "checkout_card_holder": "Name des Karteninhabers",
   "checkout_card_number": "Kartennummer",

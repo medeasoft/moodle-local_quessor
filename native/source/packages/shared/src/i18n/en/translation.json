@@ -1791,6 +1791,8 @@
   "checkout_description": "Choose your package and complete the payment.",
   "checkout_packages": "Packages",
   "checkout_payment_info": "Payment Information",
+  "BILLING_LEGAL_APPROVAL_REQUIRED": "Payments are temporarily unavailable. The legal approval required for production checkout is still pending. Please try again later.",
+  "BILLING_TERMS_ACCEPTANCE_REQUIRED": "Please review and accept the purchase terms to continue.",
   "checkout_invoice_info": "Invoice Information",
   "checkout_card_holder": "Cardholder Name",
   "checkout_card_number": "Card Number",

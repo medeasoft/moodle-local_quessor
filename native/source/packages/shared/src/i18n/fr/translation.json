@@ -1703,6 +1703,8 @@
   "checkout_description": "Choisissez votre forfait et effectuez le paiement.",
   "checkout_packages": "Forfaits",
   "checkout_payment_info": "Informations de Paiement",
+  "BILLING_LEGAL_APPROVAL_REQUIRED": "Les paiements sont temporairement indisponibles. La validation juridique requise pour la mise en production est en attente. Veuillez réessayer plus tard.",
+  "BILLING_TERMS_ACCEPTANCE_REQUIRED": "Veuillez consulter et accepter les conditions d’achat pour continuer.",
   "checkout_invoice_info": "Informations de Facturation",
   "checkout_card_holder": "Nom du Titulaire de la Carte",
   "checkout_card_number": "Numéro de Carte",

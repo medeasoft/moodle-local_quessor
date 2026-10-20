@@ -1,5 +1,5 @@
 import { IHttpClient, HttpRequestConfig } from "../../api";
-import { CreateInstituteDto, UpdateInstituteDto, InstituteDto, CreditTransaction } from "../../institute";
+import { CreateInstituteDto, UpdateInstituteDto, InstituteDto, CreditTransaction, BillingInvoiceProfileDto } from "../../institute";
 import { PagedResponse } from "@fullstack/shared/types";
 
 export interface CreditHistoryExamGroup {
@@ -51,6 +51,18 @@ export class InstituteService {
 
   async UpdateMy(dto: UpdateInstituteDto, config?: HttpRequestConfig) {
     return this.httpClient.put<InstituteDto>("/institutes", dto, config);
+  }
+
+  async GetBillingInvoiceProfile(config?: HttpRequestConfig) {
+    return this.httpClient.get<BillingInvoiceProfileDto | null>("/institutes/billing/invoice-profile", config);
+  }
+
+  async SaveBillingInvoiceProfile(dto: BillingInvoiceProfileDto, config?: HttpRequestConfig) {
+    return this.httpClient.put<{ saved: boolean }>("/institutes/billing/invoice-profile", dto, config);
+  }
+
+  async ClearBillingInvoiceProfile(config?: HttpRequestConfig) {
+    return this.httpClient.delete<{ deleted: boolean }>("/institutes/billing/invoice-profile", config);
   }
 
   async GetCreditTransactions(query?: string, instituteId?: string, config?: HttpRequestConfig) {

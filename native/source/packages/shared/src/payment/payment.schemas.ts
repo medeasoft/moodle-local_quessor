@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const checkoutPaymentSchema = z.object({
     idempotencyKey: z.string().uuid().optional(),
+    legalAccepted: z.literal(true).optional(),
     cardName: z.string().max(100, "invalid_card_name").optional().or(z.literal("")),
     cardNumber: z.string().max(19, "invalid_card_number").optional().or(z.literal("")),
     expiry: z.string().optional().or(z.literal("")),
@@ -56,6 +57,7 @@ export type CheckoutPaymentDto = z.infer<typeof checkoutPaymentSchema>;
 
 export const subscribePaymentSchema = z.object({
     idempotencyKey: z.string().uuid().optional(),
+    legalAccepted: z.literal(true).optional(),
     planId: z.string(),
     isYearly: z.boolean(),
     autoRenew: z.boolean().default(false),

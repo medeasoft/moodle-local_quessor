@@ -7,6 +7,7 @@
 //
 // @copyright 2026 Medeasoft
 // @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// @package local_quessor
 
 export const init = () => {
     const root = document.querySelector('[data-native-evaluation]');

@@ -15,11 +15,12 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 // @copyright 2026 Medeasoft
 // @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+// @package local_quessor
 
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_quessor';
-$plugin->version = 2026101501;
+$plugin->version = 2026102000;
 $plugin->requires = 2022112800; // Moodle 4.1+ LTS.
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release = '0.1.1';
+$plugin->release = '0.1.2';

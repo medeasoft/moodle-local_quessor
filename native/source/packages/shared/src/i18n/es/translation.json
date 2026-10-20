@@ -1703,6 +1703,8 @@
   "checkout_description": "Elija su paquete y complete el pago.",
   "checkout_packages": "Paquetes",
   "checkout_payment_info": "Información de Pago",
+  "BILLING_LEGAL_APPROVAL_REQUIRED": "Los pagos no están disponibles temporalmente. La aprobación legal necesaria para producción sigue pendiente. Inténtalo de nuevo más tarde.",
+  "BILLING_TERMS_ACCEPTANCE_REQUIRED": "Lee y acepta las condiciones de compra para continuar.",
   "checkout_invoice_info": "Información de Facturación",
   "checkout_card_holder": "Nombre del Titular de la Tarjeta",
   "checkout_card_number": "Número de Tarjeta",

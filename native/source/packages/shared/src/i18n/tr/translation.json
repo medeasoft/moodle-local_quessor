@@ -1791,6 +1791,8 @@
   "checkout_description": "İstediğiniz paketi seçin ve ödemenizi tamamlayın.",
   "checkout_packages": "Paketler",
   "checkout_payment_info": "Ödeme Bilgileri",
+  "BILLING_LEGAL_APPROVAL_REQUIRED": "Ödeme şu anda kapalı. Üretim için gerekli sözleşme ve hukuk onayı henüz tamamlanmadı. Lütfen daha sonra tekrar deneyin.",
+  "BILLING_TERMS_ACCEPTANCE_REQUIRED": "Devam etmek için satın alma koşullarını inceleyip kabul edin.",
   "checkout_invoice_info": "Fatura Bilgileri",
   "checkout_card_holder": "Kart Sahibinin Adı",
   "checkout_card_number": "Kart Numarası",

@@ -1780,6 +1780,8 @@
   "checkout_description": "Изберете своя пакет и завършете плащането.",
   "checkout_packages": "Пакети",
   "checkout_payment_info": "Информация за плащане",
+  "BILLING_LEGAL_APPROVAL_REQUIRED": "Плащанията временно не са налични. Все още се очаква необходимото правно одобрение за продукционната среда. Опитайте отново по-късно.",
+  "BILLING_TERMS_ACCEPTANCE_REQUIRED": "Прегледайте и приемете условията за покупка, за да продължите.",
   "checkout_invoice_info": "Информация за фактура",
   "checkout_card_holder": "Име на картодържател",
   "checkout_card_number": "Номер на картата",
