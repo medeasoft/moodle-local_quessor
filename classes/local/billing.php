@@ -29,10 +29,9 @@ final class billing {
     public const DEST_SUBSCRIBE = 'subscribe';
 
     public static function redirect_path(string $dest): string {
-        $path = $dest === self::DEST_SUBSCRIBE
+        return $dest === self::DEST_SUBSCRIBE
             ? '/app/my-institutes/subscribe'
             : '/app/my-institutes/buy-credits';
-        return $path . '?embed=moodle&theme=light';
     }
 
     public static function sso_url(string $dest): string {
@@ -89,6 +88,7 @@ final class billing {
             'method' => 'post',
             'action' => $action,
             'class' => 'd-inline',
+            'target' => '_blank',
         ]);
         $form .= \html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
         $form .= \html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'dest', 'value' => $dest]);

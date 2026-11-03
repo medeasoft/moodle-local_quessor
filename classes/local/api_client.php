@@ -144,9 +144,6 @@ class api_client {
 
     /** Exchange the one-time handoff without exposing Quessor tokens to browser JavaScript. */
     public function exchange_sso_url(string $url): array {
-        if (!get_config('local_quessor', 'enabled')) {
-            throw new \moodle_exception('integrationdisabled', 'local_quessor');
-        }
         $query = parse_url($url, PHP_URL_QUERY);
         $params = [];
         parse_str((string)$query, $params);
@@ -179,9 +176,6 @@ class api_client {
         bool $multipart = false,
         int $timeout = 90,
     ): array {
-        if (!get_config('local_quessor', 'enabled')) {
-            throw new \moodle_exception('integrationdisabled', 'local_quessor');
-        }
         $method = strtoupper($method);
         if (!in_array($method, ['GET', 'POST', 'PUT', 'DELETE'], true)) {
             throw new \invalid_parameter_exception('Unsupported Quessor proxy method.');
@@ -313,6 +307,21 @@ class api_client {
         );
     }
 
+    /** Register the Moodle institution without accessing courses or students. */
+    public function register_site(): void {
+        $this->ensure_registered();
+
+        // Retry metadata refreshes from cron if the API was unavailable during
+        // installation or after a Moodle/plugin upgrade.
+        $metadata = $this->registration_metadata();
+        if (
+            (string)get_config('local_quessor', 'registration_metadata_version')
+            !== $this->registration_metadata_version($metadata)
+        ) {
+            $this->register_current_key();
+        }
+    }
+
     public function start_evaluation(string $moodleassignmentid): array {
         return $this->request('POST', '/api/moodle/assignments/' . rawurlencode($moodleassignmentid) . '/evaluate');
     }
@@ -335,9 +344,6 @@ class api_client {
         bool $json = false,
         int $timeout = 90,
     ): array {
-        if (!get_config('local_quessor', 'enabled')) {
-            throw new \moodle_exception('integrationdisabled', 'local_quessor');
-        }
         $this->ensure_registered();
         try {
             $result = $this->send_request($method, $path, $postfields, $json, $timeout, true);
@@ -404,19 +410,39 @@ class api_client {
     }
 
     private function register_current_key(): void {
+        $metadata = $this->registration_metadata();
         $this->send_request(
             'POST',
             '/api/moodle/register',
-            json_encode([
+            json_encode(array_merge([
                 'siteId' => $this->siteid,
                 'publicKey' => $this->publickey,
                 'siteName' => $this->site_name(),
                 'instituteEmail' => $this->institute_email() ?: null,
-            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            ], $metadata), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             true,
             15,
             true,
         );
+        set_config('registration_metadata_version', $this->registration_metadata_version($metadata), 'local_quessor');
+    }
+
+    private function registration_metadata(): array {
+        global $CFG;
+
+        $moodleversion = trim((string)($CFG->release ?? $CFG->version ?? ''));
+        $pluginversion = trim((string)get_config('local_quessor', 'version'));
+        $country = strtoupper(trim((string)get_config('local_quessor', 'country')));
+
+        return [
+            'moodleVersion' => $moodleversion !== '' ? $moodleversion : null,
+            'pluginVersion' => $pluginversion !== '' ? $pluginversion : null,
+            'country' => preg_match('/^[A-Z]{2}$/', $country) ? $country : null,
+        ];
+    }
+
+    private function registration_metadata_version(array $metadata): string {
+        return hash('sha256', (string)json_encode($metadata, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
     private function is_auth_failure(\moodle_exception $exception): bool {

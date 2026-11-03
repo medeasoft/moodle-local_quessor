@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEFAULT_FEEDBACK_LANGUAGE, feedbackLanguageSchema } from "../exam/exam.schemas";
+import { feedbackLanguageSchema } from "../exam/exam.schemas";
 import { QuestionType } from "./question.model";
 
 export const questionOptionSchema = z.object({
@@ -53,7 +53,7 @@ export const generateQuestionAssessmentSchema = z
     generateCorrectAnswer: z.boolean(),
     generateRubric: z.boolean(),
     rubricDetail: rubricDetailSchema.optional().default("detailed"),
-    language: feedbackLanguageSchema.optional().default(DEFAULT_FEEDBACK_LANGUAGE),
+    language: feedbackLanguageSchema.optional(),
     additionalInstructions: z.string().max(2_000).optional().nullable(),
     examId: z.string().uuid().optional().nullable()
   })

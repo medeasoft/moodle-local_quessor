@@ -251,5 +251,97 @@ function xmldb_local_quessor_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026092300, 'local', 'quessor');
     }
 
+    if ($oldversion < 2026102101) {
+        // The integration is now activated per course. Discard the obsolete
+        // site-wide switch so an old disabled default cannot block a course.
+        unset_config('enabled', 'local_quessor');
+        upgrade_plugin_savepoint(true, 2026102101, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102102) {
+        // Refresh the course connection screen and return flow.
+        upgrade_plugin_savepoint(true, 2026102102, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102103) {
+        // Refresh the bilingual credit notice on the course connection screen.
+        upgrade_plugin_savepoint(true, 2026102103, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102104) {
+        // Refresh the bilingual course-linking copy.
+        upgrade_plugin_savepoint(true, 2026102104, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102107) {
+        // Use Moodle's AMD module format in both cached and debug mode.
+        upgrade_plugin_savepoint(true, 2026102107, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102108) {
+        // Surface readable errors from Moodle's native evaluation bridge.
+        upgrade_plugin_savepoint(true, 2026102108, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102109) {
+        // Load legacy external API aliases on Moodle 5.2 before the native endpoint class.
+        upgrade_plugin_savepoint(true, 2026102109, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102110) {
+        // Refresh the bilingual course-matching prompt.
+        upgrade_plugin_savepoint(true, 2026102110, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102111) {
+        // Keep the course-matching prompt focused on a single action.
+        upgrade_plugin_savepoint(true, 2026102111, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102112) {
+        // Reuse fresh activity sessions and refresh them automatically when Moodle data changes.
+        upgrade_plugin_savepoint(true, 2026102112, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102113) {
+        // Combine first course and activity matching into the single Quessor start action.
+        upgrade_plugin_savepoint(true, 2026102113, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102114) {
+        // Batch submission preparation and avoid rescanning other students for each upload.
+        upgrade_plugin_savepoint(true, 2026102114, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102115) {
+        // Release Moodle's session lock during independent submission uploads.
+        upgrade_plugin_savepoint(true, 2026102115, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102116) {
+        // Unwrap the Moodle external-service envelope for proxied API responses.
+        upgrade_plugin_savepoint(true, 2026102116, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102117) {
+        // Clarify question groups and show each shared context once.
+        upgrade_plugin_savepoint(true, 2026102117, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102118) {
+        // Style the shared-context disclosure as a first-class panel.
+        upgrade_plugin_savepoint(true, 2026102118, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102119) {
+        // Align question table headers and use consistent action button styles.
+        upgrade_plugin_savepoint(true, 2026102119, 'local', 'quessor');
+    }
+
+    if ($oldversion < 2026102120) {
+        // Refresh the privacy disclosure and retry registration with Moodle/plugin versions.
+        upgrade_plugin_savepoint(true, 2026102120, 'local', 'quessor');
+    }
+
     return true;
 }

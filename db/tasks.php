@@ -21,6 +21,15 @@ defined('MOODLE_INTERNAL') || die();
 
 $tasks = [
     [
+        'classname' => '\\local_quessor\\task\\register_site',
+        'blocking' => 0,
+        'minute' => '*/5',
+        'hour' => '*',
+        'day' => '*',
+        'dayofweek' => '*',
+        'month' => '*',
+    ],
+    [
         'classname' => '\\local_quessor\\task\\sync_submission_statuses',
         'blocking' => 0,
         'minute' => '*/1',

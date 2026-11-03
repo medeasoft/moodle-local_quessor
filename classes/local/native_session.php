@@ -32,6 +32,14 @@ final class native_session {
     private const SESSION_KEY = 'local_quessor_native_sessions';
     private const MEDIA_SESSION_KEY = 'local_quessor_native_media';
 
+    /** Whether the current teacher already has a fresh Quessor session for this activity. */
+    public static function has_current_session(int $cmid): bool {
+        global $SESSION;
+        $sessions = (array)($SESSION->{self::SESSION_KEY} ?? []);
+        $existing = isset($sessions[(string)$cmid]) ? (array)$sessions[(string)$cmid] : null;
+        return $existing !== null && self::session_matches_current_moodle_data($cmid, $existing);
+    }
+
     public static function bootstrap(int $cmid, bool $force = false): array {
         global $SESSION, $USER;
         if (!activity_service::is_connected($cmid)) {
@@ -41,20 +49,7 @@ final class native_session {
         $key = (string)$cmid;
         $sessions = (array)($SESSION->{self::SESSION_KEY} ?? []);
         $existing = isset($sessions[$key]) ? (array)$sessions[$key] : null;
-        $activitysignature = null;
-        if ($existing && !$force) {
-            [, , , $currentinstance] = activity_service::load($cmid);
-            $activitysignature = self::activity_signature($currentinstance);
-        }
-        if (
-            !$force
-            && $existing
-            && (int)($existing['userid'] ?? 0) === (int)$USER->id
-            && (int)($existing['expiresat'] ?? 0) > time() + 60
-            && trim((string)($existing['accesstoken'] ?? '')) !== ''
-            && array_key_exists('questionextractionpaperid', $existing)
-            && ($existing['activitysignature'] ?? null) === $activitysignature
-        ) {
+        if (!$force && $existing && self::session_matches_current_moodle_data($cmid, $existing)) {
             return $existing;
         }
 
@@ -63,11 +58,13 @@ final class native_session {
         if (trim((string)$USER->email) === '') {
             throw new \moodle_exception('emailrequired', 'local_quessor');
         }
+        $roster ??= bridge::visible_students($course);
+        $rostersignature ??= hash('sha256', json_encode($roster));
 
         $payload = array_merge(
             activity_service::activity_payload($course, $cm, $context, $instance),
             bridge::actor_fields(),
-            ['students' => bridge::visible_students($course)],
+            ['students' => $roster],
         );
         $client = new api_client();
         $prepared = $client->prepare($payload, activity_service::question_source_files(
@@ -106,21 +103,53 @@ final class native_session {
             'institutename' => $prepared['instituteName'] ?? null,
             'questionextractionpaperid' => $prepared['questionExtractionPaperId'] ?? null,
             'questionextractionstatus' => $prepared['questionExtractionStatus'] ?? null,
-            'activitysignature' => self::activity_signature($instance),
+            'activitysignature' => self::activity_signature($course, $cm, $context, $instance),
+            'rostersignature' => $rostersignature,
         ];
         $sessions[$key] = $session;
         $SESSION->{self::SESSION_KEY} = $sessions;
         return $session;
     }
 
-    private static function activity_signature(\stdClass $instance): string {
-        return hash('sha256', serialize([
-            (string)($instance->name ?? ''),
-            (string)($instance->intro ?? ''),
-            (int)($instance->introformat ?? FORMAT_HTML),
-            (int)($instance->timemodified ?? 0),
-            (float)($instance->grade ?? $instance->grade_forum ?? 0),
-        ]));
+    private static function session_matches_current_moodle_data(int $cmid, array $session): bool {
+        global $USER;
+        if (
+            !activity_service::is_connected($cmid)
+            || (int)($session['userid'] ?? 0) !== (int)$USER->id
+            || (int)($session['expiresat'] ?? 0) <= time() + 60
+            || trim((string)($session['accesstoken'] ?? '')) === ''
+            || !array_key_exists('questionextractionpaperid', $session)
+        ) {
+            return false;
+        }
+
+        [$course, $cm, $context, $instance] = activity_service::load($cmid);
+        $roster = bridge::visible_students($course);
+        return ($session['activitysignature'] ?? null) === self::activity_signature($course, $cm, $context, $instance)
+            && ($session['rostersignature'] ?? null) === hash('sha256', json_encode($roster));
+    }
+
+    private static function activity_signature(
+        \stdClass $course,
+        \cm_info $cm,
+        \context_module $context,
+        \stdClass $instance,
+    ): string {
+        $files = [];
+        if ($cm->modname === 'assign') {
+            foreach (get_file_storage()->get_area_files(
+                $context->id,
+                'mod_assign',
+                'introattachment',
+                0,
+                'filepath, filename',
+                false,
+            ) as $file) {
+                $files[] = [$file->get_filepath(), $file->get_filename(), $file->get_contenthash()];
+            }
+        }
+        $payload = activity_service::activity_payload($course, $cm, $context, $instance);
+        return hash('sha256', serialize([$payload, $files]));
     }
 
     public static function proxy(
@@ -210,6 +239,24 @@ final class native_session {
         return $prepared;
     }
 
+    /** Keep only the newest response for each student, including legacy revision rows. */
+    private static function latest_submission_records(int $cmid): array {
+        global $DB;
+        $records = $DB->get_records_select(
+            'local_quessor_submission',
+            'cmid = :cmid AND status <> :superseded',
+            ['cmid' => $cmid, 'superseded' => 'superseded'],
+            'userid ASC, attemptnumber DESC, timemodified DESC, id DESC',
+        );
+        $latest = [];
+        foreach ($records as $record) {
+            if (!isset($latest[(int)$record->userid])) {
+                $latest[(int)$record->userid] = $record;
+            }
+        }
+        return $latest;
+    }
+
     /** Refresh this activity's Quessor results without writing to Moodle Gradebook. */
     public static function refresh_submission_statuses(int $cmid): array {
         global $DB;
@@ -217,11 +264,7 @@ final class native_session {
         [$course, $cm, $context] = activity_service::load($cmid);
         self::require_access($course, $cm, $context);
 
-        $records = $DB->get_records_select(
-            'local_quessor_submission',
-            'cmid = :cmid AND status <> :superseded',
-            ['cmid' => $cmid, 'superseded' => 'superseded'],
-        );
+        $records = self::latest_submission_records($cmid);
         $bybackendid = [];
         foreach ($records as $record) {
             $backendid = trim((string)($record->backendid ?? ''));
@@ -260,15 +303,10 @@ final class native_session {
 
     /** Publish selected completed results after teacher confirmation. */
     public static function publish_grades(int $cmid, array $ids = [], bool $includefeedback = false): array {
-        global $DB;
         [$course, $cm, $context] = activity_service::load($cmid);
         self::require_access($course, $cm, $context);
         self::refresh_submission_statuses($cmid);
-        $records = $DB->get_records_select(
-            'local_quessor_submission',
-            'cmid = :cmid AND status <> :superseded',
-            ['cmid' => $cmid, 'superseded' => 'superseded'],
-        );
+        $records = self::latest_submission_records($cmid);
         if (array_filter($records, static fn(\stdClass $record): bool => $record->status === 'evaluating')) {
             throw new \moodle_exception('evaluationinprogress', 'local_quessor');
         }
@@ -313,13 +351,7 @@ final class native_session {
             'failed' => 0,
             'items' => [],
         ];
-        $records = $DB->get_records_select(
-            'local_quessor_submission',
-            'cmid = :cmid AND status <> :superseded',
-            ['cmid' => $cmid, 'superseded' => 'superseded'],
-            'userid ASC',
-            'id,userid,status,grade',
-        );
+        $records = self::latest_submission_records($cmid);
         $users = [];
         if ($records) {
             $userids = array_values(array_unique(array_map(

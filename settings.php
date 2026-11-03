@@ -39,18 +39,22 @@ if ($hassiteconfig) {
         get_string('installheading', 'local_quessor'),
         get_string('installintro', 'local_quessor'),
     ));
-    $quessorpage->add(new \local_quessor\admin\setting_integration_enabled(
-        'local_quessor/enabled',
-        get_string('integrationenabled', 'local_quessor'),
-        get_string('integrationenabled_desc', 'local_quessor'),
-        0,
-    ));
     $quessorpage->add(new \local_quessor\admin\setting_instituteemail(
         'local_quessor/instituteemail',
         get_string('instituteemail', 'local_quessor'),
         get_string('instituteemail_desc', 'local_quessor'),
         $defaultemail,
         PARAM_EMAIL,
+    ));
+    $countries = get_string_manager()->get_list_of_countries();
+    asort($countries);
+    $countries = ['' => get_string('notset', 'local_quessor')] + $countries;
+    $quessorpage->add(new admin_setting_configselect(
+        'local_quessor/country',
+        get_string('installationcountry', 'local_quessor'),
+        get_string('installationcountry_desc', 'local_quessor'),
+        '',
+        $countries,
     ));
     $quessorpage->add(new \local_quessor\admin\setting_billing());
     $quessorpage->add(new admin_setting_heading(

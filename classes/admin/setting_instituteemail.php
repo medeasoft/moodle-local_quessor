@@ -23,11 +23,12 @@ defined('MOODLE_INTERNAL') || die();
 
 class setting_instituteemail extends \admin_setting_configtext {
     public function write_setting($data) {
+        $previous = trim((string)get_config('local_quessor', 'instituteemail'));
         $result = parent::write_setting($data);
         if ($result !== '') {
             return $result;
         }
-        if (get_config('local_quessor', 'enabled')) {
+        if (trim((string)$data) !== $previous) {
             try {
                 (new \local_quessor\local\api_client())->site_summary(true);
             } catch (\Throwable $e) {

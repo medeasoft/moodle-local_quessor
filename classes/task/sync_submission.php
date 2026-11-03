@@ -31,14 +31,30 @@ final class sync_submission extends \core\task\adhoc_task {
     }
 
     public function execute(): void {
-        global $DB;
         $data = $this->get_custom_data();
         $cmid = (int)($data->cmid ?? 0);
         $userid = (int)($data->userid ?? 0);
         if (!$cmid || !$userid) {
             throw new \coding_exception('Quessor activity sync task data is incomplete.');
         }
+        if (!activity_service::is_connected($cmid)) {
+            return;
+        }
 
+        $factory = \core\lock\lock_config::get_lock_factory('local_quessor');
+        $lock = $factory->get_lock('submission-' . $cmid . '-' . $userid, 0);
+        if (!$lock) {
+            return;
+        }
+        try {
+            $this->sync($cmid, $userid);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function sync(int $cmid, int $userid): void {
+        global $DB;
         [$course, $cm, $context, $instance] = activity_service::load($cmid);
         $item = activity_service::latest_for_user($cmid, $userid);
         if (!$item) {
@@ -93,5 +109,12 @@ final class sync_submission extends \core\task\adhoc_task {
             $recorddata->timecreated = time();
             $DB->insert_record('local_quessor_submission', $recorddata);
         }
+        $DB->set_field_select(
+            'local_quessor_submission',
+            'status',
+            'superseded',
+            'cmid = :cmid AND userid = :userid AND submissionid <> :submissionid',
+            ['cmid' => $cmid, 'userid' => $userid, 'submissionid' => $item['submissionid']],
+        );
     }
 }

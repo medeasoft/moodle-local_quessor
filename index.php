@@ -73,9 +73,7 @@ if ($action === 'open_quessor') {
     redirect($quessorinfo['ssoUrl']);
 }
 
-if (!get_config('local_quessor', 'enabled')) {
-    \core\notification::add(get_string('integrationdisabled', 'local_quessor'), \core\output\notification::NOTIFY_INFO);
-} else if (trim($accountemail) === '') {
+if (trim($accountemail) === '') {
     \core\notification::add(get_string('emailrequired', 'local_quessor'), \core\output\notification::NOTIFY_ERROR);
 } else {
     try {
@@ -102,6 +100,7 @@ if ($action === 'activate_course' && $courseid > 0) {
                 'students' => \local_quessor\local\bridge::visible_students($course),
             ]
         ));
+        \local_quessor\local\activity_service::activate_course($courseid);
         if (!empty($result['ssoUrl'])) {
             redirect($result['ssoUrl']);
         }
@@ -222,19 +221,27 @@ echo html_writer::tag('h2', get_string('dashboardtitle', 'local_quessor', s($acc
 ]);
 echo html_writer::tag('p', get_string('dashboardintro', 'local_quessor'), ['class' => 'local-quessor-hero__description']);
 if (trim($accountemail) !== '') {
-    echo html_writer::start_tag('form', [
-        'method' => 'post',
-        'action' => new moodle_url('/local/quessor/index.php', ['courseid' => $courseid]),
-        'target' => '_blank',
-        'class' => 'mt-3',
-    ]);
-    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'open_quessor']);
-    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
-    echo html_writer::tag('button', get_string('openpanel', 'local_quessor'), [
-        'type' => 'submit',
-        'class' => 'btn btn-light btn-sm font-weight-bold',
-    ]);
-    echo html_writer::end_tag('form');
+    if (is_siteadmin($USER)) {
+        echo html_writer::link(
+            new moodle_url('/admin/search.php', [], 'linkquessor'),
+            get_string('settings', 'local_quessor'),
+            ['class' => 'btn btn-light btn-sm font-weight-bold mt-3']
+        );
+    } else {
+        echo html_writer::start_tag('form', [
+            'method' => 'post',
+            'action' => new moodle_url('/local/quessor/index.php', ['courseid' => $courseid]),
+            'target' => '_blank',
+            'class' => 'mt-3',
+        ]);
+        echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'open_quessor']);
+        echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+        echo html_writer::tag('button', get_string('openpanel', 'local_quessor'), [
+            'type' => 'submit',
+            'class' => 'btn btn-light btn-sm font-weight-bold',
+        ]);
+        echo html_writer::end_tag('form');
+    }
 }
 echo html_writer::end_div();
 echo html_writer::tag('span', '&#10003;', ['class' => 'local-quessor-hero__mark', 'aria-hidden' => 'true']);

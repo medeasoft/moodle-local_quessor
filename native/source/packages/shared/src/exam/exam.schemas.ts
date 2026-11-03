@@ -18,7 +18,7 @@ export const createExamSchema = z.object({
   maxScore: z.coerce.number().int().min(0, "exam_max_score_min").default(100),
   targetLevel: z.string().optional().nullable(),
   examGradingInstructions: z.string().optional().nullable(),
-  feedbackLanguage: feedbackLanguageSchema.default(DEFAULT_FEEDBACK_LANGUAGE),
+  feedbackLanguage: feedbackLanguageSchema.optional(),
   scoreIncrement: z.coerce.number().positive().default(0.1),
   courseId: z.string().uuid("course_uuid_invalid")
 });

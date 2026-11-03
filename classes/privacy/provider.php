@@ -39,6 +39,12 @@ class provider implements \core_privacy\local\metadata\provider, \core_privacy\l
         ], 'privacy:metadata:local_quessor_submission');
 
         $collection->add_external_location_link('quessor', [
+            'siteId' => 'privacy:metadata:quessor:siteid',
+            'siteName' => 'privacy:metadata:quessor:sitename',
+            'instituteEmail' => 'privacy:metadata:quessor:instituteemail',
+            'moodleVersion' => 'privacy:metadata:quessor:moodleversion',
+            'pluginVersion' => 'privacy:metadata:quessor:pluginversion',
+            'country' => 'privacy:metadata:quessor:country',
             'moodleUserId' => 'privacy:metadata:quessor:userid',
             'moodleUserEmail' => 'privacy:metadata:quessor:email',
             'studentName' => 'privacy:metadata:quessor:studentname',

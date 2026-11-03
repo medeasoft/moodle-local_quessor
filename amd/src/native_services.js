@@ -9,12 +9,16 @@
 // @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 // @package local_quessor
 
-import {call} from 'core/ajax';
-
-export const init = () => {
-    window.localQuessorExternalCall = (action, args) => call([{
-        methodname: 'local_quessor_native_request',
-        args: {action, ...args},
-    }])[0];
-    window.dispatchEvent(new Event('local-quessor:external-ready'));
-};
+define(['core/ajax'], function(Ajax) {
+    return {
+        init: function() {
+            window.localQuessorExternalCall = function(action, args) {
+                return Ajax.call([{
+                    methodname: 'local_quessor_native_request',
+                    args: Object.assign({action: action}, args),
+                }])[0];
+            };
+            window.dispatchEvent(new Event('local-quessor:external-ready'));
+        },
+    };
+});

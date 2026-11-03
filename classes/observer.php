@@ -53,10 +53,7 @@ final class observer {
 
     private static function queue_latest(int $cmid, int $userid): void {
         global $DB;
-        if (
-            !$cmid || !$userid || !get_config('local_quessor', 'enabled')
-            || !activity_service::is_connected($cmid)
-        ) {
+        if (!$cmid || !$userid || !activity_service::is_connected($cmid)) {
             return;
         }
 

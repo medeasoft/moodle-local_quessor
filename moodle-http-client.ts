@@ -128,12 +128,16 @@ export function createMoodleHttpClient(options: MoodleHttpClientOptions): IHttpC
       if (!response.ok) throw new MoodleHttpError(response.status, responseBody);
       payload = responseBody as ResponseDto<T>;
     } else {
-      payload = await callExternalService<ResponseDto<T>>("proxy", {
+      const externalResponse = await callExternalService<ResponseDto<ResponseDto<T>>>("proxy", {
         cmid: options.cmid,
         method,
         path,
         body: typeof fetchOptions.body === "string" ? fetchOptions.body : ""
       });
+      // The Moodle external function wraps its result in a ResponseDto, while
+      // the Quessor API already returns one. Unwrap Moodle's envelope here so
+      // every proxied service sees the same shape as the normal HTTP client.
+      payload = (externalResponse?.data as ResponseDto<T> | null) ?? (externalResponse as unknown as ResponseDto<T>);
     }
     return payload as ResponseDto<T>;
   }
@@ -154,13 +158,27 @@ export async function bootstrapMoodleEvaluation(options: MoodleHttpClientOptions
   return payload.data as {
     examId: string;
     courseId: string;
+    courseName: string;
+    activityName: string;
     availablePages: number | null;
     instituteName: string | null;
     questionExtractionPaperId: string | null;
     questionExtractionStatus: "pending" | "processing" | "completed" | "failed" | null;
     submissions: MoodleSubmissionSummary;
     expectedReadySubmissions: number;
+    remainingReadySubmissions: number;
+    pendingSubmissionUserIds: number[];
+    pendingConversions: number;
+    syncError: string | null;
   };
+}
+
+export async function syncMoodleSubmission(options: MoodleHttpClientOptions, userid: number): Promise<void> {
+  const payload = await callExternalService<{ data?: { synced?: boolean }; statusCode?: number }>("sync_submission", {
+    cmid: options.cmid,
+    userid
+  });
+  if (!payload?.data?.synced) throw new MoodleHttpError(payload.statusCode ?? 500, payload);
 }
 
 export async function startMoodleEvaluation(options: MoodleHttpClientOptions): Promise<MoodleEvaluationStartResult> {

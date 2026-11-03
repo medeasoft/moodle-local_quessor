@@ -38,6 +38,49 @@ export class PaymentService {
     return this.httpClient.post<{ cancelled: boolean }>("/payment/subscription/cancel-auto-renew", {}, config);
   }
 
+  async EnableAutoRenew(config?: HttpRequestConfig) {
+    return this.httpClient.post<{ enabled: boolean }>("/payment/subscription/enable-auto-renew", {}, config);
+  }
+
+  async ScheduleSubscriptionPlanChange(dto: { planId: string; isYearly: boolean }, config?: HttpRequestConfig) {
+    return this.httpClient.post<{ scheduled: boolean }>("/payment/subscription/scheduled-plan", dto, config);
+  }
+
+  async ClearScheduledSubscriptionPlanChange(config?: HttpRequestConfig) {
+    return this.httpClient.delete<{ cleared: boolean }>("/payment/subscription/scheduled-plan", config);
+  }
+
+  async CreateRefundRequest(dto: { paymentId: string; reason: string }, config?: HttpRequestConfig) {
+    return this.httpClient.post<{ id: string; status: string; created_at: string }>("/payment/refund-requests", dto, config);
+  }
+
+  async GetRefundRequests(config?: HttpRequestConfig) {
+    return this.httpClient.get<Array<{ id: string; payment_id: string; reason: string; status: string; decision_note: string | null; created_at: string; resolved_at: string | null }>>("/payment/refund-requests", config);
+  }
+
+  async GetInvoices(config?: HttpRequestConfig) {
+    return this.httpClient.get<Array<{
+      id: string; payment_id: string; status: "PENDING" | "ISSUED"; invoice_number: string | null;
+      document_url: string | null; issued_at: string | null; created_at: string; amount: number; currency: string;
+    }>>("/payment/invoices", config);
+  }
+
+  async AdminGetPendingInvoices(config?: HttpRequestConfig) {
+    return this.httpClient.get<Array<{ id: string; payment_id: string; institute_id: string; institute_name: string; created_at: string; age_hours: number; amount: number; currency: string }>>("/payment/admin/invoices", config);
+  }
+
+  async AdminIssueInvoice(invoiceId: string, dto: { invoiceNumber: string; documentUrl: string }, config?: HttpRequestConfig) {
+    return this.httpClient.post<{ issued: boolean }>(`/payment/admin/invoices/${invoiceId}/issue`, dto, config);
+  }
+
+  async AdminGetPendingRefundRequests(config?: HttpRequestConfig) {
+    return this.httpClient.get<Array<{ id: string; payment_id: string; institute_id: string; institute_name: string; reason: string; created_at: string; amount: number; currency: string }>>("/payment/admin/refund-requests", config);
+  }
+
+  async AdminResolveRefundRequest(requestId: string, dto: { approved: boolean; note: string }, config?: HttpRequestConfig) {
+    return this.httpClient.post<{ id: string; payment_id: string; status: string }>(`/payment/admin/refund-requests/${requestId}/resolve`, dto, config);
+  }
+
   async GetSubscriptionPriceChangeNotice(config?: HttpRequestConfig) {
     return this.httpClient.get<{
       id: string; status: "PENDING" | "ACCEPTED" | "DECLINED"; notice_deadline_at: string;

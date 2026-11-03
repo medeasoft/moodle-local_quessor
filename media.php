@@ -26,8 +26,8 @@ use local_quessor\local\native_session;
 
 $cmid = required_param('cmid', PARAM_INT);
 $key = required_param('key', PARAM_ALPHANUM);
-if (!get_config('local_quessor', 'enabled') || !activity_service::is_connected($cmid)) {
-    throw new moodle_exception('integrationdisabled', 'local_quessor');
+if (!activity_service::is_connected($cmid)) {
+    throw new moodle_exception('activitynotconnected', 'local_quessor');
 }
 [$course, $cm, $context] = activity_service::load($cmid);
 native_session::require_access($course, $cm, $context);

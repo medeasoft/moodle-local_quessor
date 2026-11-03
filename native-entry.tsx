@@ -35,6 +35,7 @@ import {
   refreshMoodleGrades,
   publishMoodleGrades,
   startMoodleEvaluation,
+  syncMoodleSubmission,
   type MoodleHttpClientOptions,
   type MoodleSubmissionSummary
 } from "./moodle-http-client";
@@ -46,6 +47,7 @@ interface NativeConfig extends MoodleHttpClientOptions {
 }
 
 const MOODLE_EVALUATION_STEPS: EvaluationWizardStep[] = ["questions", "evaluation-criteria", "preview"];
+const SUBMISSION_IMPORT_CONCURRENCY = 8;
 
 declare global {
   interface Window {
@@ -72,10 +74,10 @@ function mount(selector: string) {
 }
 
 function MoodleEvaluationBootstrap({ config }: { config: NativeConfig }) {
-  const queryCache = useQueryClient();
   const [bootstrap, setBootstrap] = useState<Awaited<ReturnType<typeof bootstrapMoodleEvaluation>> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [importProgress, setImportProgress] = useState<{ current: number; total: number } | null>(null);
   const requestedStep = window.location.hash.replace(/^#/, "") as EvaluationWizardStep;
   const initialStep = requestedStep === "result" ? "preview" : requestedStep;
   const [currentStep, setCurrentStep] = useState<EvaluationWizardStep>(
@@ -99,49 +101,89 @@ function MoodleEvaluationBootstrap({ config }: { config: NativeConfig }) {
 
   useEffect(() => {
     let active = true;
-    bootstrapMoodleEvaluation(config)
-      .then((value) => active && setBootstrap(value))
-      .catch((reason) => active && setError(reason instanceof Error ? reason.message : String(reason)));
+    const loadAndPrepare = async () => {
+      let current = await bootstrapMoodleEvaluation(config);
+      if (!active) return;
+      setBootstrap(current);
+      let completed = Math.max(0, current.expectedReadySubmissions - current.remainingReadySubmissions);
+      setImportProgress({ current: completed, total: current.expectedReadySubmissions });
+
+      for (let round = 0; round < 120; round += 1) {
+        if (!active) return;
+        const pendingIds = current.pendingSubmissionUserIds;
+        if (pendingIds.length > 0) {
+          let cursor = 0;
+          let importedThisRound = 0;
+          const importErrors: unknown[] = [];
+          const workers = Array.from(
+            { length: Math.min(SUBMISSION_IMPORT_CONCURRENCY, pendingIds.length) },
+            async () => {
+              while (active) {
+                const index = cursor++;
+                if (index >= pendingIds.length) return;
+                try {
+                  await syncMoodleSubmission(config, pendingIds[index]);
+                  importedThisRound += 1;
+                  setImportProgress({
+                    current: Math.min(current.expectedReadySubmissions, completed + importedThisRound),
+                    total: current.expectedReadySubmissions,
+                  });
+                } catch (reason) {
+                  importErrors.push(reason);
+                }
+              }
+            },
+          );
+          await Promise.all(workers);
+          if (!active) return;
+          if (importErrors.length > 0) throw importErrors[0];
+        } else if (current.pendingConversions > 0) {
+          await new Promise((resolve) => window.setTimeout(resolve, 2000));
+          if (!active) return;
+        } else {
+          setImportProgress(null);
+          return;
+        }
+
+        current = await bootstrapMoodleEvaluation(config);
+        if (!active) return;
+        setBootstrap(current);
+        completed = Math.max(0, current.expectedReadySubmissions - current.remainingReadySubmissions);
+        setImportProgress({ current: completed, total: current.expectedReadySubmissions });
+        if (pendingIds.length > 0 && current.pendingSubmissionUserIds.length >= pendingIds.length) {
+          await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        }
+      }
+      if (active) {
+        setError(config.labels.submissionImportFailed);
+      }
+    };
+    loadAndPrepare().catch((reason) => active && setError(readErrorMessage(reason, config.labels.loadError)));
     return () => {
       active = false;
     };
   }, [config]);
 
-  // The first page request synchronously imports one submission and queues
-  // the rest. Keep the initial view in sync with Moodle while those queued
-  // imports are being processed instead of requiring a manual refresh.
-  useEffect(() => {
-    if (!bootstrap || bootstrap.submissions.total >= bootstrap.expectedReadySubmissions) return;
-    let active = true;
-    let attempts = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const poll = async () => {
-      if (!active || attempts >= 40) return;
-      attempts += 1;
-      try {
-        const next = await bootstrapMoodleEvaluation(config);
-        if (!active) return;
-        const receivedNewSubmissions = next.submissions.total > bootstrap.submissions.total;
-        setBootstrap(next);
-        if (receivedNewSubmissions) {
-          await queryCache.invalidateQueries({ queryKey: ["moodle-evaluation-papers", next.examId] });
-        }
-        if (next.submissions.total < next.expectedReadySubmissions) {
-          timer = setTimeout(poll, 1500);
-        }
-      } catch {
-        if (active) timer = setTimeout(poll, 1500);
-      }
-    };
-    timer = setTimeout(poll, 1000);
-    return () => {
-      active = false;
-      if (timer) clearTimeout(timer);
-    };
-  }, [bootstrap?.expectedReadySubmissions, bootstrap?.submissions.total, config, queryCache]);
-
   if (error) return <NativeState kind="error" message={`${config.labels.loadError}: ${error}`} />;
   if (!bootstrap) return <NativeState kind="loading" message={config.labels.loading} />;
+  if (bootstrap.pendingSubmissionUserIds.length > 0 || bootstrap.pendingConversions > 0) {
+    const progress = importProgress ?? {
+      current: Math.max(0, bootstrap.expectedReadySubmissions - bootstrap.remainingReadySubmissions),
+      total: bootstrap.expectedReadySubmissions,
+    };
+    return (
+      <SubmissionImportState
+        title={config.labels.submissionImportTitle}
+        progress={config.labels.submissionImportProgress
+          .replace("{current}", String(progress.current))
+          .replace("{expected}", String(progress.total))}
+        current={progress.current}
+        total={progress.total}
+        pendingConversions={bootstrap.pendingConversions}
+        conversionMessage={config.labels.submissionConversionPending}
+      />
+    );
+  }
 
   const navigate = (step: EvaluationWizardStep) => {
     setCurrentStep(step);
@@ -156,7 +198,7 @@ function MoodleEvaluationBootstrap({ config }: { config: NativeConfig }) {
       steps={MOODLE_EVALUATION_STEPS}
       includeStudentPages={false}
       onBlockedStep={() => setNotice(config.labels.stepUnavailable)}
-      onDataError={(reason) => setError(reason instanceof Error ? reason.message : config.labels.loadError)}
+      onDataError={(reason) => setError(readErrorMessage(reason, config.labels.loadError))}
     >
       {notice && (
         <div className="qev-native-notice" role="status">
@@ -168,7 +210,10 @@ function MoodleEvaluationBootstrap({ config }: { config: NativeConfig }) {
       )}
       <MoodleEvaluationWizard
         services={services}
+        courseName={bootstrap.courseName}
+        activityName={bootstrap.activityName}
         submissions={bootstrap.submissions}
+        importsPending={false}
         startEvaluation={() => startMoodleEvaluation(config)}
         refreshGrades={refreshGrades}
         publishGrades={publishGrades}
@@ -178,6 +223,36 @@ function MoodleEvaluationBootstrap({ config }: { config: NativeConfig }) {
         sesskey={config.sesskey}
       />
     </SharedEvaluationWizardProvider>
+  );
+}
+
+function SubmissionImportState({
+  title,
+  progress,
+  current,
+  total,
+  pendingConversions,
+  conversionMessage,
+}: {
+  title: string;
+  progress: string;
+  current: number;
+  total: number;
+  pendingConversions: number;
+  conversionMessage: string;
+}) {
+  return (
+    <div className="qev-native-import-state" role="status" aria-live="polite">
+      <span className="qev-native-import-state__icon">
+        <LoaderCircle size={42} className="qev-progress-spinner" aria-hidden="true" />
+      </span>
+      <h2>{title}</h2>
+      <p>{progress}</p>
+      <progress value={current} max={Math.max(total, 1)} aria-valuetext={progress} />
+      {pendingConversions > 0 && <p className="qev-native-import-state__detail">
+        {conversionMessage.replace("{count}", String(pendingConversions))}
+      </p>}
+    </div>
   );
 }
 
@@ -192,7 +267,10 @@ function NativeState({ kind, message }: { kind: "loading" | "error"; message: st
 
 function MoodleEvaluationWizard({
   services,
+  courseName,
+  activityName,
   submissions,
+  importsPending,
   startEvaluation,
   refreshGrades,
   publishGrades,
@@ -202,7 +280,10 @@ function MoodleEvaluationWizard({
   sesskey
 }: {
   services: EvaluationServices;
+  courseName: string;
+  activityName: string;
   submissions: MoodleSubmissionSummary;
+  importsPending: boolean;
   startEvaluation: () => Promise<{ state: "evaluating"; queuedSubmissionCount: number }>;
   refreshGrades: () => Promise<unknown>;
   publishGrades: (ids: string[], includeFeedback: boolean) => Promise<unknown>;
@@ -216,8 +297,8 @@ function MoodleEvaluationWizard({
     <section className="qev-native-wizard qev-native-one-page">
       <header className="qev-native-header">
         <div>
-          <span>{labels.eyebrow}</span>
-          <h2>{data.exam?.title ?? labels.loading}</h2>
+          <span className="qev-native-course-name">{courseName}</span>
+          <h2>{activityName}</h2>
           <p>{labels.subtitle}</p>
         </div>
         <div className="qev-native-overview" aria-label={labels.steps}>
@@ -281,6 +362,7 @@ function MoodleEvaluationWizard({
           <PreviewStep
             services={services}
             submissions={submissions}
+            importsPending={importsPending}
             startEvaluation={startEvaluation}
             refreshGrades={refreshGrades}
             publishGrades={publishGrades}
@@ -304,9 +386,57 @@ type QuestionDraft = {
 };
 
 function mutationErrorMessage(error: unknown, fallback: string): string {
-  const errors = (error as { response?: { data?: { error?: { errors?: unknown[] } } } })?.response?.data?.error?.errors;
-  if (Array.isArray(errors) && errors.length > 0) return String(errors[0]);
-  return error instanceof Error && error.message ? error.message : fallback;
+  return readErrorMessage(error, fallback);
+}
+
+function readErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message.trim()) return error.message;
+  if (typeof error === "string" && error.trim()) return error.trim();
+  if (!error || typeof error !== "object") return fallback;
+
+  const value = error as Record<string, unknown>;
+  const response = value.response && typeof value.response === "object"
+    ? value.response as Record<string, unknown>
+    : null;
+  const responseData = response?.data && typeof response.data === "object"
+    ? response.data as Record<string, unknown>
+    : null;
+  const exception = value.exception && typeof value.exception === "object"
+    ? value.exception as Record<string, unknown>
+    : null;
+  const responseException = responseData?.exception && typeof responseData.exception === "object"
+    ? responseData.exception as Record<string, unknown>
+    : null;
+  const errorData = value.error && typeof value.error === "object"
+    ? value.error as Record<string, unknown>
+    : responseData?.error && typeof responseData.error === "object"
+      ? responseData.error as Record<string, unknown>
+      : null;
+  const errors = errorData?.errors;
+  const candidates = [
+    value.message,
+    responseData?.message,
+    value.error,
+    responseData?.error,
+    Array.isArray(errors) ? errors[0] : null,
+    errorData?.message,
+    exception?.error,
+    exception?.message,
+    responseException?.error,
+    responseException?.message,
+    value.errorcode,
+  ];
+  const message = candidates.find((candidate): candidate is string =>
+    typeof candidate === "string" && candidate.trim() !== ""
+  );
+  if (message) return message.trim();
+
+  try {
+    const serialized = JSON.stringify(error);
+    return serialized && serialized !== "{}" ? serialized.slice(0, 500) : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 function safeNativeLabel(labels: Record<string, string>, key: string, fallback: string): string {
@@ -349,6 +479,20 @@ function QuestionsStep({
   const sharedContextLabel = safeNativeLabel(labels, "sharedContext", "Ortak metin");
   const showSharedContextLabel = safeNativeLabel(labels, "showSharedContext", "Ortak metni göster");
   const hideSharedContextLabel = safeNativeLabel(labels, "hideSharedContext", "Ortak metni gizle");
+  const sharedContexts = useMemo(() => {
+    const contexts = new Map<string, { id: string; text: string; questionCount: number }>();
+    for (const question of data.questions) {
+      const id = question.context?.id;
+      const text = question.context?.text?.trim();
+      if (!id || !text) continue;
+      const context = contexts.get(id);
+      if (context) context.questionCount += 1;
+      else contexts.set(id, { id, text, questionCount: 1 });
+    }
+    return Array.from(contexts.values());
+  }, [data.questions]);
+  const gradableQuestionCount = data.questions.filter((question) => !question.isGroup).length;
+  const groupInstructionCount = data.questions.length - gradableQuestionCount;
   const extractionStatusQuery = useQuery({
     queryKey: ["question-extraction-status", wizard.examId, questionExtractionPaperId],
     queryFn: async () => {
@@ -500,7 +644,8 @@ function QuestionsStep({
         </div>
         <div className="qev-native-heading-actions">
           <span>
-            {data.questions.length} {labels.questions}
+            {gradableQuestionCount} {labels.gradableQuestions}
+            {groupInstructionCount > 0 && ` · ${groupInstructionCount} ${labels.groupInstructions}`}
           </span>
           {questionSourceAttached && (
             <form
@@ -536,8 +681,41 @@ function QuestionsStep({
           <p>{labels.noQuestionsHelp}</p>
         </div>
       ) : (
-        <div className="qev-table-wrap qev-native-question-table">
-          <table className="qev-table">
+        <>
+          {sharedContexts.length > 0 && (
+            <section className="qev-native-shared-contexts" aria-label={sharedContextLabel}>
+              {sharedContexts.map((context) => {
+                const isOpen = openContexts.has(context.id);
+                const usageLabel = safeNativeLabel(
+                  labels,
+                  "sharedContextUsage",
+                  "Bu metin {$a} soruda kullanılıyor"
+                ).replace("{$a}", String(context.questionCount));
+                return (
+                  <div className="qev-native-shared-context" key={context.id}>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      className="qev-native-context-toggle"
+                      onClick={() => toggleContext(context.id)}
+                    >
+                      <ChevronRight className={isOpen ? "is-expanded" : ""} size={15} aria-hidden="true" />
+                      <strong>{sharedContextLabel}</strong>
+                      <span>{usageLabel}</span>
+                      <small>{isOpen ? hideSharedContextLabel : showSharedContextLabel}</small>
+                    </button>
+                    {isOpen && (
+                      <div className="qev-native-context-panel">
+                        <p>{context.text}</p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </section>
+          )}
+          <div className="qev-table-wrap qev-native-question-table">
+            <table className="qev-table">
             <thead>
               <tr>
                 <th>{labels.order}</th>
@@ -551,43 +729,31 @@ function QuestionsStep({
             </thead>
             <tbody>
               {data.questions.map((question) => (
-                <React.Fragment key={question.id}>
-                  <tr>
+                  <tr
+                    key={question.id}
+                    className={question.isGroup ? "is-group-row" : question.parentId ? "is-child-row" : ""}
+                  >
                     <td>{question.order}</td>
                     <td>
-                      <strong className={question.parentId ? "is-child" : ""}>
+                      <strong className={question.parentId && !question.isGroup ? "is-child" : ""}>
                         {question.name || <Minus size={14} aria-label={labels.noResults} />}
                       </strong>
+                      {question.isGroup && <small className="qev-native-group-label">{labels.groupQuestion}</small>}
                     </td>
                     <td>
                       <span className="qev-native-question-text" title={question.text}>
                         {question.text}
                       </span>
-                      {question.context?.text && question.context.id && (
-                        <button
-                          type="button"
-                          aria-expanded={openContexts.has(question.context.id)}
-                          className="qev-native-context-toggle"
-                          onClick={() => toggleContext(question.context!.id!)}
-                        >
-                          <ChevronRight
-                            className={openContexts.has(question.context.id) ? "is-expanded" : ""}
-                            size={14}
-                            aria-hidden="true"
-                          />{" "}
-                          {openContexts.has(question.context.id) ? hideSharedContextLabel : showSharedContextLabel}
-                        </button>
-                      )}
                     </td>
-                    <td>{question.point}</td>
+                    <td>{question.isGroup ? <span className="qev-native-group-points">—</span> : question.point}</td>
                     <td>
-                      <span className="qev-native-type-badge">{labels[`type_${question.type}`] ?? question.type}</span>
+                      <span className="qev-native-type-badge">
+                        {question.isGroup ? labels.groupQuestion : labels[`type_${question.type}`] ?? question.type}
+                      </span>
                     </td>
                     <td>
-                      <span
-                        className={question.correctAnswer ? "qev-native-answer-ready" : "qev-native-answer-missing"}
-                      >
-                        {question.correctAnswer ? (
+                      <span className={question.isGroup ? "qev-native-answer-missing" : question.correctAnswer ? "qev-native-answer-ready" : "qev-native-answer-missing"}>
+                        {question.isGroup ? "—" : question.correctAnswer ? (
                           <>
                             <Check size={14} aria-hidden="true" /> {labels.ready}
                           </>
@@ -597,26 +763,20 @@ function QuestionsStep({
                       </span>
                     </td>
                     <td>
-                      <button type="button" onClick={() => openEdit(question)}>
+                      <button
+                        type="button"
+                        className="qev-button qev-native-row-action"
+                        onClick={() => openEdit(question)}
+                      >
                         {labels.edit}
                       </button>
                     </td>
                   </tr>
-                  {question.context?.text && question.context.id && openContexts.has(question.context.id) && (
-                    <tr className="qev-native-context-row">
-                      <td colSpan={7}>
-                        <div className="qev-native-context-panel">
-                          <span>{sharedContextLabel}</span>
-                          <p>{question.context.text}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
 
       {editing && (
@@ -930,6 +1090,7 @@ function displayEvaluationTime(value: number): string {
 function PreviewStep({
   services,
   submissions,
+  importsPending,
   startEvaluation,
   refreshGrades,
   publishGrades,
@@ -937,6 +1098,7 @@ function PreviewStep({
 }: {
   services: EvaluationServices;
   submissions: MoodleSubmissionSummary;
+  importsPending: boolean;
   startEvaluation: () => Promise<{ state: "evaluating"; queuedSubmissionCount: number }>;
   refreshGrades: () => Promise<unknown>;
   publishGrades: (ids: string[], includeFeedback: boolean) => Promise<unknown>;
@@ -963,7 +1125,7 @@ function PreviewStep({
     queryFn: async () => (await services.evaluateStudentAnswersService.getProgress(wizard.examId)).data,
     refetchInterval: (query) =>
       query.state.data?.state === "processing" ||
-      (query.state.data?.state === "pending" && Boolean(query.state.data?.runId))
+        (query.state.data?.state === "pending" && Boolean(query.state.data?.runId))
         ? 3000
         : false
   });
@@ -1636,7 +1798,7 @@ function PreviewStep({
             <button
               type="button"
               className="qev-button qev-button-primary"
-              disabled={evaluationBusy || submissions.ready === 0}
+              disabled={evaluationBusy || importsPending || submissions.ready === 0}
               onClick={() => startAll.mutate()}
             >
               {evaluationBusy && gradingScope === "all" ? labels.evaluationRunning : evaluationButtonLabel}

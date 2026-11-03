@@ -48,7 +48,7 @@ export const createQuestionGenerationSchema = z
       z.record(z.nativeEnum(QuestionType), z.coerce.number().int().min(0))
     ),
     difficulty: z.enum(["EASY", "MEDIUM", "HARD"]).default("MEDIUM"),
-    language: z.string().trim().max(32).default("tr"),
+    language: z.string().trim().max(32).optional(),
     generateCorrectAnswer: z
       .preprocess((value) => (value === "true" ? true : value === "false" ? false : value), z.boolean())
       .default(true),

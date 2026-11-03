@@ -82,6 +82,17 @@ function local_quessor_render_embed(string $url, string $iframeid, string $title
     ]);
 }
 
+/** Visible progress panel used before a slow Moodle-to-Quessor request. */
+function local_quessor_loading_panel(string $description): string {
+    return html_writer::div(
+        html_writer::span('', 'local-quessor-preparing__spinner', ['aria-hidden' => 'true'])
+        . html_writer::tag('h2', get_string('preparingtitle', 'local_quessor'))
+        . html_writer::tag('p', $description),
+        'local-quessor-preparing',
+        ['role' => 'status', 'aria-live' => 'polite']
+    );
+}
+
 /** Mount the full same-origin Quessor evaluation wizard without an iframe. */
 function local_quessor_render_native_evaluation(int $cmid, bool $questionsourceattached = false): void {
     global $PAGE;
@@ -96,8 +107,11 @@ function local_quessor_render_native_evaluation(int $cmid, bool $questionsourcea
         'labels' => [
             'loading' => get_string('native_loading', 'local_quessor'),
             'loadError' => get_string('native_load_error', 'local_quessor'),
+            'submissionImportProgress' => get_string('native_submission_import_progress', 'local_quessor'),
+            'submissionImportTitle' => get_string('native_submission_import_title', 'local_quessor'),
+            'submissionConversionPending' => get_string('native_submission_conversion_pending', 'local_quessor'),
+            'submissionImportFailed' => get_string('native_submission_import_failed', 'local_quessor'),
             'stepUnavailable' => get_string('native_step_unavailable', 'local_quessor'),
-            'eyebrow' => get_string('native_eyebrow', 'local_quessor'),
             'subtitle' => get_string('native_full_intro', 'local_quessor'),
             'steps' => get_string('native_steps', 'local_quessor'),
             'openPanel' => get_string('native_open_panel', 'local_quessor'),
@@ -119,8 +133,12 @@ function local_quessor_render_native_evaluation(int $cmid, bool $questionsourcea
             'questionName' => get_string('native_question_name', 'local_quessor'),
             'questionText' => get_string('native_question_text', 'local_quessor'),
             'sharedContext' => get_string('native_shared_context', 'local_quessor'),
+            'sharedContextUsage' => get_string('native_shared_context_usage', 'local_quessor'),
             'showSharedContext' => get_string('native_show_shared_context', 'local_quessor'),
             'hideSharedContext' => get_string('native_hide_shared_context', 'local_quessor'),
+            'groupQuestion' => get_string('native_group_question', 'local_quessor'),
+            'gradableQuestions' => get_string('native_gradable_questions', 'local_quessor'),
+            'groupInstructions' => get_string('native_group_instructions', 'local_quessor'),
             'order' => get_string('native_question_order', 'local_quessor'),
             'questionType' => get_string('native_question_type', 'local_quessor'),
             'refresh' => get_string('native_refresh', 'local_quessor'),

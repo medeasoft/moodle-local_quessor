@@ -46,18 +46,10 @@ $PAGE->set_title(get_string('payment_heading', 'local_quessor'));
 $PAGE->set_heading(get_string('pluginname', 'local_quessor'));
 
 if ($ssourl) {
-    local_quessor_prepare_embed($ssourl, 'local-quessor-billing');
+    redirect($ssourl);
 }
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('payment_heading', 'local_quessor'));
 echo \local_quessor\local\billing::action_html();
-if ($ssourl) {
-    local_quessor_render_embed(
-        $ssourl,
-        'local-quessor-billing',
-        get_string('payment_heading', 'local_quessor'),
-        '260px'
-    );
-}
 echo $OUTPUT->footer();

@@ -30,8 +30,26 @@ defined('MOODLE_INTERNAL') || die();
 final class activity_service {
     public const SUPPORTED_TYPES = ['assign', 'quiz', 'workshop', 'forum'];
 
-    /** Persist explicit teacher consent for syncing this activity's submissions. */
+    /** Record a course after its Quessor page has sent the visible roster. */
+    public static function activate_course(int $courseid): void {
+        $activated = json_decode((string)get_config('local_quessor', 'activatedcourses'), true);
+        $activated = is_array($activated) ? array_map('intval', $activated) : [];
+        $activated[] = $courseid;
+        set_config('activatedcourses', json_encode(array_values(array_unique($activated))), 'local_quessor');
+    }
+
+    public static function is_course_activated(int $courseid): bool {
+        $activated = json_decode((string)get_config('local_quessor', 'activatedcourses'), true);
+        return is_array($activated) && in_array($courseid, array_map('intval', $activated), true);
+    }
+
+    /** Persist the teacher's choice to sync this activity's submissions. */
     public static function connect(int $cmid): void {
+        global $DB;
+        $courseid = (int)$DB->get_field('course_modules', 'course', ['id' => $cmid], MUST_EXIST);
+        if (!self::is_course_activated($courseid)) {
+            throw new \moodle_exception('coursenotactivated', 'local_quessor');
+        }
         $connected = json_decode((string)get_config('local_quessor', 'connectedactivities'), true);
         $connected = is_array($connected) ? array_map('intval', $connected) : [];
         $connected[] = $cmid;
@@ -39,8 +57,13 @@ final class activity_service {
     }
 
     public static function is_connected(int $cmid): bool {
+        global $DB;
         $connected = json_decode((string)get_config('local_quessor', 'connectedactivities'), true);
-        return is_array($connected) && in_array($cmid, array_map('intval', $connected), true);
+        if (!is_array($connected) || !in_array($cmid, array_map('intval', $connected), true)) {
+            return false;
+        }
+        $courseid = (int)$DB->get_field('course_modules', 'course', ['id' => $cmid]);
+        return $courseid > 0 && self::is_course_activated($courseid);
     }
 
     public static function load(int $cmid): array {
@@ -302,12 +325,13 @@ final class activity_service {
 
     public static function latest_for_user(int $cmid, int $userid): ?array {
         [$course, $cm, $context, $instance] = self::load($cmid);
-        foreach (self::submissions($course, $cm, $context, $instance) as $submission) {
-            if ((int)$submission['userid'] === $userid) {
-                return $submission;
-            }
-        }
-        return null;
+        $submissions = match ($cm->modname) {
+            'assign' => self::assignment_submissions($context, $instance, $userid),
+            'quiz' => self::quiz_submissions($instance, $userid),
+            'workshop' => self::workshop_submissions($context, $instance, $userid),
+            'forum' => self::forum_submissions($context, $instance, $userid),
+        };
+        return $submissions[0] ?? null;
     }
 
     public static function sync_grade(int $cmid, int $userid, float $grade, ?string $feedback): void {
@@ -424,13 +448,19 @@ final class activity_service {
         forum_grade_item_update($forum, null, [$userid => $gradeitem]);
     }
 
-    private static function assignment_submissions(\context_module $context, \stdClass $instance): array {
+    private static function assignment_submissions(\context_module $context, \stdClass $instance, ?int $onlyuserid = null): array {
         global $CFG, $DB;
         require_once($CFG->dirroot . '/mod/assign/locallib.php');
+        $conditions = "assignment = :id AND status IN ('submitted', 'reopened')";
+        $params = ['id' => $instance->id];
+        if ($onlyuserid !== null) {
+            $conditions .= ' AND userid = :userid';
+            $params['userid'] = $onlyuserid;
+        }
         $records = $DB->get_records_select(
             'assign_submission',
-            "assignment = :id AND status IN ('submitted', 'reopened')",
-            ['id' => $instance->id],
+            $conditions,
+            $params,
             'attemptnumber DESC, timemodified DESC, id DESC',
         );
         $result = [];
@@ -447,13 +477,19 @@ final class activity_service {
         return array_values($result);
     }
 
-    private static function quiz_submissions(\stdClass $quiz): array {
+    private static function quiz_submissions(\stdClass $quiz, ?int $onlyuserid = null): array {
         global $CFG, $DB;
         require_once($CFG->dirroot . '/mod/quiz/locallib.php');
+        $conditions = "quiz = :quizid AND state = 'finished' AND preview = 0";
+        $params = ['quizid' => $quiz->id];
+        if ($onlyuserid !== null) {
+            $conditions .= ' AND userid = :userid';
+            $params['userid'] = $onlyuserid;
+        }
         $attempts = $DB->get_records_select(
             'quiz_attempts',
-            "quiz = :quizid AND state = 'finished' AND preview = 0",
-            ['quizid' => $quiz->id],
+            $conditions,
+            $params,
             'attempt DESC, timefinish DESC',
         );
         $result = [];
@@ -482,9 +518,17 @@ final class activity_service {
         return array_values($result);
     }
 
-    private static function workshop_submissions(\context_module $context, \stdClass $workshop): array {
+    private static function workshop_submissions(
+        \context_module $context,
+        \stdClass $workshop,
+        ?int $onlyuserid = null,
+    ): array {
         global $DB;
-        $records = $DB->get_records('workshop_submissions', ['workshopid' => $workshop->id], 'timemodified DESC, id DESC');
+        $conditions = ['workshopid' => $workshop->id];
+        if ($onlyuserid !== null) {
+            $conditions['authorid'] = $onlyuserid;
+        }
+        $records = $DB->get_records('workshop_submissions', $conditions, 'timemodified DESC, id DESC');
         $result = [];
         foreach ($records as $record) {
             if (!self::is_learner($workshop->course, $record->authorid)) {
@@ -519,12 +563,17 @@ final class activity_service {
         return array_values($result);
     }
 
-    private static function forum_submissions(\context_module $context, \stdClass $forum): array {
+    private static function forum_submissions(\context_module $context, \stdClass $forum, ?int $onlyuserid = null): array {
         global $DB;
+        $userfilter = $onlyuserid === null ? '' : ' AND p.userid = :userid';
+        $params = ['forumid' => $forum->id];
+        if ($onlyuserid !== null) {
+            $params['userid'] = $onlyuserid;
+        }
         $posts = $DB->get_records_sql(
             "SELECT p.* FROM {forum_posts} p JOIN {forum_discussions} d ON d.id = p.discussion
-              WHERE d.forum = :forumid ORDER BY p.modified ASC, p.id ASC",
-            ['forumid' => $forum->id],
+              WHERE d.forum = :forumid $userfilter ORDER BY p.modified ASC, p.id ASC",
+            $params,
         );
         $byuser = [];
         foreach ($posts as $post) {

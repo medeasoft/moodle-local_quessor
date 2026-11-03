@@ -12,27 +12,20 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License along with Moodle. If not, see <http://www.gnu.org/licenses/>.
-// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 // @copyright 2026 Medeasoft
 // @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 // @package local_quessor
 
-namespace local_quessor\admin;
-
 defined('MOODLE_INTERNAL') || die();
 
-/** Explicit site-wide consent before any data is sent to Quessor. */
-class setting_integration_enabled extends \admin_setting_configcheckbox {
-    public function write_setting($data) {
-        $result = parent::write_setting($data);
-        if ($result !== '' || empty($data)) {
-            return $result;
-        }
-        try {
-            (new \local_quessor\local\api_client())->site_summary();
-        } catch (\Throwable $e) {
-            debugging('Quessor registration failed after administrator opt-in: ' . $e->getMessage(), DEBUG_DEVELOPER);
-        }
-        return '';
+function xmldb_local_quessor_install(): void {
+    // Only site metadata is registered here. Course and learner data wait for
+    // a teacher to open that course's Quessor page.
+    try {
+        (new \local_quessor\local\api_client())->register_site();
+    } catch (\Throwable $e) {
+        // A temporary API or Moodle setup failure must not break installation.
+        // The scheduled registration task will retry once cron is available.
+        debugging('Quessor institution registration will retry: ' . $e->getMessage(), DEBUG_DEVELOPER);
     }
 }

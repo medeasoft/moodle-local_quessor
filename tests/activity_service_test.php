@@ -60,6 +60,30 @@ final class activity_service_test extends advanced_testcase {
         $this->setUser($this->teacher);
     }
 
+    /** An activity cannot transfer submissions before its course is connected. */
+    public function test_activity_connection_requires_course_activation(): void {
+        $assignment = $this->getDataGenerator()->create_module('assign', ['course' => $this->course->id]);
+        $cm = get_coursemodule_from_instance('assign', $assignment->id, $this->course->id, false, MUST_EXIST);
+
+        $this->assertFalse(activity_service::is_connected((int)$cm->id));
+        try {
+            activity_service::connect((int)$cm->id);
+            $this->fail('An unactivated course must not connect an activity.');
+        } catch (\moodle_exception $exception) {
+            $this->assertSame('coursenotactivated', $exception->errorcode);
+        }
+
+        activity_service::activate_course((int)$this->course->id);
+        activity_service::connect((int)$cm->id);
+        $this->assertTrue(activity_service::is_connected((int)$cm->id));
+        set_config('enabled', 0, 'local_quessor'); // Left over from older plugin versions.
+        $this->assertTrue(activity_service::is_connected((int)$cm->id));
+        $othercourse = $this->getDataGenerator()->create_course();
+        $otherassignment = $this->getDataGenerator()->create_module('assign', ['course' => $othercourse->id]);
+        $othercm = get_coursemodule_from_instance('assign', $otherassignment->id, $othercourse->id, false, MUST_EXIST);
+        $this->assertFalse(activity_service::is_connected((int)$othercm->id));
+    }
+
     /** A published Quiz grade updates the attempt and the activity gradebook item. */
     public function test_quiz_grade_updates_question_attempt_and_gradebook(): void {
         global $DB;

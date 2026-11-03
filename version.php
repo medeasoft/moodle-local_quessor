@@ -20,7 +20,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_quessor';
-$plugin->version = 2026102000;
+$plugin->version = 2026110300;
 $plugin->requires = 2022112800; // Moodle 4.1+ LTS.
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release = '0.1.2';
+$plugin->release = '0.1.5';

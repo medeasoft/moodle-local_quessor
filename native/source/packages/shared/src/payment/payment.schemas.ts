@@ -61,6 +61,7 @@ export const subscribePaymentSchema = z.object({
     planId: z.string(),
     isYearly: z.boolean(),
     autoRenew: z.boolean().default(false),
+    earlyRenewal: z.boolean().optional(),
     locale: z.enum(["en", "tr", "de", "fr", "es", "bg"]).default("en").optional(),
     promoCode: z.string().trim().max(32).optional().or(z.literal("")),
 

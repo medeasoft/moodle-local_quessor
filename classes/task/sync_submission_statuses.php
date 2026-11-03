@@ -22,6 +22,7 @@ namespace local_quessor\task;
 defined('MOODLE_INTERNAL') || die();
 
 use local_quessor\local\api_client;
+use local_quessor\local\activity_service;
 
 class sync_submission_statuses extends \core\task\scheduled_task {
     public function get_name(): string {
@@ -36,7 +37,15 @@ class sync_submission_statuses extends \core\task\scheduled_task {
         }
 
         $bybackendid = [];
+        $connectedcmids = [];
         foreach ($records as $record) {
+            $cmid = (int)$record->cmid;
+            if (!array_key_exists($cmid, $connectedcmids)) {
+                $connectedcmids[$cmid] = activity_service::is_connected($cmid);
+            }
+            if (!$connectedcmids[$cmid]) {
+                continue;
+            }
             if (!empty($record->backendid)) {
                 $bybackendid[$record->backendid] = $record;
             }

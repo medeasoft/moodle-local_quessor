@@ -8,6 +8,7 @@ export interface CourseDto {
   name: string;
   description?: string | null;
   code?: string | null;
+  defaultLanguage: string;
   isActive: boolean;
 
   instituteId: string;

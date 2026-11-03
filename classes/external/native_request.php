@@ -21,11 +21,17 @@ namespace local_quessor\external;
 
 defined('MOODLE_INTERNAL') || die();
 
+// Moodle 5.2 no longer loads the legacy global external API aliases implicitly.
+// Loading externallib.php also keeps this entry point compatible with Moodle 4.1+.
+global $CFG;
+require_once($CFG->libdir . '/externallib.php');
+
 use external_api;
 use external_function_parameters;
 use external_value;
 use local_quessor\local\activity_service;
 use local_quessor\local\native_session;
+use local_quessor\task\sync_submission;
 
 /** External Services entry point for the native evaluation workspace. */
 final class native_request extends external_api {
@@ -36,6 +42,7 @@ final class native_request extends external_api {
             'method' => new external_value(PARAM_ALPHA, 'Upstream HTTP method', VALUE_DEFAULT, 'GET'),
             'path' => new external_value(PARAM_RAW_TRIMMED, 'Upstream API path', VALUE_DEFAULT, ''),
             'body' => new external_value(PARAM_RAW, 'Upstream JSON body', VALUE_DEFAULT, ''),
+            'userid' => new external_value(PARAM_INT, 'Moodle learner user id', VALUE_DEFAULT, 0),
             'ids' => new \external_multiple_structure(
                 new external_value(PARAM_TEXT, 'Quessor submission id'),
                 'Submission ids to publish',
@@ -52,6 +59,7 @@ final class native_request extends external_api {
         string $method = 'GET',
         string $path = '',
         string $body = '',
+        int $userid = 0,
         array $ids = [],
         bool $includefeedback = false,
     ): string {
@@ -63,6 +71,7 @@ final class native_request extends external_api {
             'method' => $method,
             'path' => $path,
             'body' => $body,
+            'userid' => $userid,
             'ids' => $ids,
             'include_feedback' => $includefeedback,
         ]);
@@ -81,16 +90,54 @@ final class native_request extends external_api {
                     $activityitems,
                     static fn(array $item): bool => ($item['state'] ?? '') === 'ready',
                 ));
+                $pendingconversions = count(array_filter(
+                    $activityitems,
+                    static fn(array $item): bool => ($item['state'] ?? '') === 'pending',
+                ));
+                $synced = $DB->get_records('local_quessor_submission', ['cmid' => $cmid], '', 'id,submissionid,sourcehash');
+                $hashes = [];
+                foreach ($synced as $record) {
+                    $hashes[(string)$record->submissionid] = (string)$record->sourcehash;
+                }
+                $missing = array_values(array_filter(
+                    $activityitems,
+                    static fn(array $item): bool => ($item['state'] ?? '') === 'ready'
+                        && ($hashes[(string)$item['submissionid']] ?? null) !== $item['sourceHash'],
+                ));
+                $remainingready = count($missing);
                 $result = [
                     'examId' => $session['examid'],
                     'courseId' => $session['courseid'],
+                    'courseName' => format_string($course->fullname),
+                    'activityName' => format_string($instance->name),
                     'availablePages' => $session['availablepages'],
                     'instituteName' => $session['institutename'],
                     'questionExtractionPaperId' => $session['questionextractionpaperid'] ?? null,
                     'questionExtractionStatus' => $session['questionextractionstatus'] ?? null,
                     'submissions' => native_session::submission_summary($cmid),
                     'expectedReadySubmissions' => $expectedready,
+                    'remainingReadySubmissions' => $remainingready,
+                    'pendingSubmissionUserIds' => array_values(array_unique(array_map(
+                        static fn(array $item): int => (int)$item['userid'],
+                        $missing,
+                    ))),
+                    'pendingConversions' => $pendingconversions,
+                    'syncError' => null,
                 ];
+                break;
+            case 'sync_submission':
+                if ($userid <= 0) {
+                    throw new \invalid_parameter_exception('A Moodle learner user id is required.');
+                }
+                // Moodle AJAX requests share the teacher's PHP session lock by default.
+                // Release it after access checks so the bounded browser worker pool can
+                // prepare independent students concurrently. This action does not write
+                // to the Moodle session; its database and upstream API writes are separate.
+                \core\session\manager::write_close();
+                $task = new sync_submission();
+                $task->set_custom_data(['cmid' => $cmid, 'userid' => $userid]);
+                $task->execute();
+                $result = ['synced' => true];
                 break;
             case 'start_evaluation':
                 $result = native_session::start_evaluation($cmid);

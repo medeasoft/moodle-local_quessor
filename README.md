@@ -9,8 +9,8 @@ Quessor is an AI-assisted evaluation platform for educators and educational inst
 - **Multi-Activity Support**: Works with standard Moodle Assignments (online text, PDFs, images, Office documents), Quiz attempts, Workshop submissions, and Forum posts.
 - **Embedded Evaluation Wizard**: Review extracted questions, configure assessment criteria/rubrics, and inspect student papers directly inside your Moodle course interface.
 - **Teacher in the Loop**: Grades and feedback are previewed and confirmed by the teacher before being published to the Moodle Gradebook.
-- **Administrator-Controlled Connection**: No network registration or student data transfer occurs until a site administrator enables Quessor in the plugin settings. A teacher must then connect each activity before it is used.
-- **Secure Handshake**: The plugin creates an RSA key pair when the administrator enables the integration and signs requests (`X-Moodle-Signature: RSA-SHA256`). No manual API secrets or credentials need to be copied into Moodle.
+- **Course-Level Connection**: Installation registers the Moodle institution with site metadata only. Opening a course's Quessor page connects that course and its visible student roster; activities are connected separately for evaluation.
+- **Secure Handshake**: The plugin creates an RSA key pair on the first authorized Quessor request and signs requests (`X-Moodle-Signature: RSA-SHA256`). No manual API secrets or credentials need to be copied into Moodle.
 - **Privacy & GDPR Compliant**: Implements Moodle's official Privacy API (`core_privacy`) for metadata declaration, data export, and user data deletion requests.
 
 ---
@@ -50,7 +50,7 @@ Quessor is an AI-assisted evaluation platform for educators and educational inst
 
 1. **Automatic Initialization**:
    - The plugin communicates with `https://api.quessor.com`. No manual API keys are required.
-   - Enable **Quessor integration** and save the settings. This explicit administrator action registers the site and creates its signing key. Before this opt-in, installing the plugin or visiting its pages sends no data.
+   - Installation registers the Moodle institution using the site name and institution contact email. Failed registration is retried by Moodle cron. Course and learner data are sent only when a teacher opens that course's Quessor page.
 
 2. **Institution Contact Email**:
    - Go to **Site administration → Plugins → Local plugins → Quessor** (or the Quessor tab in Site administration).
@@ -66,9 +66,9 @@ Quessor is an AI-assisted evaluation platform for educators and educational inst
 
 ## Usage for Teachers
 
-1. Open any supported course activity (e.g. an Assignment or Quiz).
-2. Click the **Quessor** tab in the course activity navigation.
-3. On first use, choose **Connect and continue** to enable Quessor for that activity. Later student submissions for a connected activity are synchronized automatically; existing submissions are queued when the teacher launches evaluation.
+1. Open the **Quessor** page inside the course. This connects only that course and transfers its visible student roster. If you arrived from an activity, Quessor returns you to that activity after the course connects. If the connection fails, use **Retry course connection**.
+2. Open a supported activity (e.g. an Assignment or Quiz) and click its **Quessor** tab.
+3. Choose **Connect and continue** for that activity. Only its student submissions are synchronized; existing submissions are imported when the evaluation page opens.
 4. Click **Start Evaluation** to let Quessor analyze and propose grades.
 5. Review the proposed scores and question-level feedback, make any desired manual adjustments, and click **Publish Grades** to commit them to the Moodle Gradebook.
 
@@ -77,8 +77,8 @@ Quessor is an AI-assisted evaluation platform for educators and educational inst
 ## Privacy Policy (GDPR)
 
 This plugin implements the Moodle core privacy subsystem (`core_privacy\local\metadata\provider`).
-- After an administrator enables the integration, site name and the configured institution contact email are sent to Quessor for registration.
-- After a teacher connects an activity, the teacher's Moodle ID, name, and email, the activity/course context, and the connected course's visible learner roster may be sent to Quessor. Submission text and converted or attached files are synchronized for connected activities. These transfers stop when the administrator disables the integration.
+- Installing the plugin registers the Moodle institution using the site name and configured institution contact email (or Moodle support email if blank). Course and learner data are not included in registration. Opening a course's Quessor page sends only that course's name and visible learner roster.
+- After a teacher connects an activity in an activated course, the teacher's Moodle ID, name, and email, activity/course context, and submission text or attached files may be sent to Quessor. Other courses' rosters and submissions are not transferred.
 - When an administrator processes an export or erasure request via Moodle's Data Privacy tool (**Site administration → Users → Privacy and policies**), records stored in `local_quessor_submission` are exported or deleted accordingly.
 
 ---
@@ -95,7 +95,7 @@ The native wizard source and standalone build are included in this repository an
 
 Native JSON requests use the Moodle External Service `local_quessor_native_request` through `core/ajax`. The `ajax.php` endpoint is limited to multipart uploads because Moodle's External Services transport does not carry browser `FormData` uploads.
 
-The RSA signing key is stored in Moodle configuration and is retained across plugin upgrades. Uninstalling the plugin removes the retained key through `db/uninstall.php`; reinstalling creates a new Quessor site identity on the next administrator opt-in.
+The RSA signing key is stored in Moodle configuration and is retained across plugin upgrades. Uninstalling the plugin removes the retained key through `db/uninstall.php`; reinstalling registers a new signing key at installation.
 
 ## Screenshots and support
 

@@ -22,6 +22,7 @@ require_once(__DIR__ . '/lib.php');
 
 use local_quessor\local\activity_service;
 use local_quessor\local\api_client;
+use local_quessor\local\native_session;
 
 $cmid = required_param('cmid', PARAM_INT);
 $native = optional_param('native', 1, PARAM_BOOL);
@@ -40,37 +41,124 @@ if (!activity_service::can_grade($cm, $context)) {
 
 $PAGE->set_context($context);
 $PAGE->set_cm($cm, $course);
-$PAGE->set_url(new moodle_url('/local/quessor/view.php', ['cmid' => $cmid]));
+$PAGE->set_url(new moodle_url('/local/quessor/view.php', ['cmid' => $cmid, 'native' => $native]));
 $PAGE->set_title(get_string('quessor', 'local_quessor') . ': ' . format_string($cm->name));
 $PAGE->set_heading(format_string($course->fullname));
 $PAGE->set_secondary_active_tab('local_quessor');
 // The Moodle activity description is already imported as Quessor's question text.
 // Do not render the same long instructions above the native wizard as a duplicate.
 $PAGE->activityheader->set_description('');
-if ($native) {
-    $assetversion = (string)(get_config('local_quessor', 'version') ?: '2026082515');
-    $PAGE->requires->css(new moodle_url('/local/quessor/native/evaluation-ui.css', ['v' => $assetversion]));
-    $PAGE->requires->js(new moodle_url('/local/quessor/native/evaluation-ui.js', ['v' => $assetversion]));
-}
-
 $action = optional_param('action', '', PARAM_ALPHAEXT);
 $explicitlaunch = $action === 'launch' && data_submitted() && confirm_sesskey();
-if (!activity_service::is_connected($cmid) && $explicitlaunch) {
-    activity_service::connect($cmid);
+$connectionfailed = false;
+if ($explicitlaunch) {
+    try {
+        if (!activity_service::is_course_activated((int)$course->id)) {
+            if (trim((string)$USER->email) === '') {
+                throw new moodle_exception('emailrequired', 'local_quessor');
+            }
+            (new api_client())->activate_course(array_merge(
+                \local_quessor\local\bridge::actor_fields(),
+                [
+                    'moodleCourseId' => (string)$course->id,
+                    'courseName' => format_string($course->fullname),
+                    'students' => \local_quessor\local\bridge::visible_students($course),
+                ],
+            ));
+            activity_service::activate_course((int)$course->id);
+        }
+        if (!activity_service::is_connected($cmid)) {
+            activity_service::connect($cmid);
+        }
+    } catch (Throwable $exception) {
+        $connectionfailed = true;
+        $explicitlaunch = false;
+        \core\notification::add(
+            get_string('activatecourseerror', 'local_quessor', $exception->getMessage()),
+            \core\output\notification::NOTIFY_ERROR,
+        );
+    }
 }
-if (!activity_service::is_connected($cmid)) {
+if (!activity_service::is_connected($cmid) || $connectionfailed) {
+    $PAGE->requires->js_call_amd('local_quessor/prepare_loading', 'init', [
+        'local-quessor-connect-form', 'local-quessor-connect-loading', false,
+    ]);
     echo $OUTPUT->header();
-    echo $OUTPUT->heading(get_string('connectactivitytitle', 'local_quessor'));
-    echo html_writer::tag('p', get_string('connectactivitydesc', 'local_quessor'));
-    echo html_writer::start_tag('form', ['method' => 'post', 'action' => $PAGE->url]);
+    echo html_writer::start_div('local-quessor-connection-shell', ['id' => 'local-quessor-connect-card']);
+    echo html_writer::start_div('local-quessor-connection-card');
+    echo html_writer::tag('span', 'Q', [
+        'class' => 'local-quessor-connection-card__mark', 'aria-hidden' => 'true',
+    ]);
+    echo html_writer::tag('span', get_string('quessor', 'local_quessor'), [
+        'class' => 'local-quessor-connection-card__eyebrow',
+    ]);
+    echo html_writer::tag('h2', get_string('connectactivitytitle', 'local_quessor'), [
+        'class' => 'local-quessor-connection-card__title',
+    ]);
+    echo html_writer::tag('p', format_string($cm->name), [
+        'class' => 'local-quessor-connection-card__course',
+    ]);
+    echo html_writer::tag('p', get_string('connectactivitydesc', 'local_quessor'), [
+        'class' => 'local-quessor-connection-card__description',
+    ]);
+    echo html_writer::start_tag('form', [
+        'id' => 'local-quessor-connect-form',
+        'method' => 'post',
+        'action' => $PAGE->url,
+        'data-loading-hide' => 'local-quessor-connect-card',
+    ]);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'launch']);
     echo html_writer::tag('button', get_string('connectactivitybutton', 'local_quessor'), [
-        'type' => 'submit', 'class' => 'btn btn-primary',
+        'type' => 'submit', 'class' => 'btn btn-primary local-quessor-connection-card__button',
+    ]);
+    echo html_writer::end_tag('form');
+    echo html_writer::end_div();
+    echo html_writer::end_div();
+    echo html_writer::div(
+        local_quessor_loading_panel(get_string('preparingactivity', 'local_quessor')),
+        'local-quessor-connection-loading d-none',
+        ['id' => 'local-quessor-connect-loading'],
+    );
+    echo $OUTPUT->footer();
+    exit;
+}
+
+$preparing = $action === 'prepare' && data_submitted();
+if ($preparing) {
+    require_sesskey();
+}
+$hascurrentsession = $native && native_session::has_current_session($cmid);
+if (!data_submitted() && $action !== 'prepared' && !$hascurrentsession) {
+    $PAGE->requires->js_call_amd('local_quessor/prepare_loading', 'init', [
+        'local-quessor-activity-prepare', 'local-quessor-activity-loading', true,
+    ]);
+    echo $OUTPUT->header();
+    echo html_writer::tag('h1', format_string($instance->name), ['class' => 'visually-hidden']);
+    echo html_writer::div(
+        local_quessor_loading_panel(get_string('preparingactivity', 'local_quessor')),
+        '',
+        ['id' => 'local-quessor-activity-loading'],
+    );
+    echo html_writer::start_tag('form', [
+        'id' => 'local-quessor-activity-prepare',
+        'class' => 'local-quessor-preparing-form',
+        'method' => 'post', 'action' => $PAGE->url,
+    ]);
+    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'prepare']);
+    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+    echo html_writer::tag('button', get_string('preparingcontinue', 'local_quessor'), [
+        'type' => 'submit', 'class' => 'btn btn-outline-primary',
     ]);
     echo html_writer::end_tag('form');
     echo $OUTPUT->footer();
     exit;
+}
+
+if ($native) {
+    $assetversion = (string)(get_config('local_quessor', 'version') ?: '2026082515');
+    $PAGE->requires->css(new moodle_url('/local/quessor/native/evaluation-ui.css', ['v' => $assetversion]));
+    $PAGE->requires->js(new moodle_url('/local/quessor/native/evaluation-ui.js', ['v' => $assetversion]));
 }
 
 $payload = array_merge(
@@ -121,6 +209,10 @@ try {
     \core\notification::add($e->getMessage(), \core\output\notification::NOTIFY_ERROR);
 }
 
+if ($preparing && $wizardurl && $native) {
+    redirect(new moodle_url('/local/quessor/view.php', ['cmid' => $cmid, 'native' => $native, 'action' => 'prepared']));
+}
+
 $explicitquestionretry = $action === 'retry_question_extraction' && data_submitted() && confirm_sesskey();
 if ($explicitquestionretry) {
     try {
@@ -129,7 +221,7 @@ if ($explicitquestionretry) {
     } catch (Throwable $e) {
         \core\notification::add($e->getMessage(), \core\output\notification::NOTIFY_ERROR);
     }
-    redirect(new moodle_url('/local/quessor/view.php', ['cmid' => $cmid]));
+    redirect(new moodle_url('/local/quessor/view.php', ['cmid' => $cmid, 'native' => $native]));
 }
 if ($explicitlaunch && $wizardurl && $ready) {
     try {
@@ -162,13 +254,23 @@ if ($explicitlaunch && $wizardurl && $ready) {
         if ($queuedcount > 0) {
             \core\notification::add(get_string('task_sync_submission', 'local_quessor') . " ({$queuedcount})", \core\output\notification::NOTIFY_SUCCESS);
         }
-        redirect(new moodle_url('/local/quessor/view.php', ['cmid' => $cmid]));
+        if ($native) {
+            redirect(new moodle_url('/local/quessor/view.php', ['cmid' => $cmid, 'native' => $native, 'action' => 'prepared']));
+        }
     } catch (Throwable $e) {
         \core\notification::add($e->getMessage(), \core\output\notification::NOTIFY_ERROR);
     }
 }
+if ($explicitlaunch && $wizardurl && $native) {
+    redirect(new moodle_url('/local/quessor/view.php', ['cmid' => $cmid, 'native' => $native, 'action' => 'prepared']));
+}
 if ($wizardurl && !$native) {
     local_quessor_prepare_embed($wizardurl, 'local-quessor-wizard');
+}
+if (!$wizardurl) {
+    $PAGE->requires->js_call_amd('local_quessor/prepare_loading', 'init', [
+        'local-quessor-retry-form', 'local-quessor-retry-loading', false,
+    ]);
 }
 
 echo $OUTPUT->header();
@@ -225,10 +327,15 @@ if ($wizardurl && $native) {
     local_quessor_render_embed($wizardurl, 'local-quessor-wizard', get_string('quessor', 'local_quessor'));
 } else {
     echo html_writer::tag('p', get_string('launchreadygeneric', 'local_quessor', count($ready)));
-    echo html_writer::start_tag('form', ['method' => 'post']);
+    echo html_writer::start_tag('form', ['id' => 'local-quessor-retry-form', 'method' => 'post']);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'launch']);
     echo html_writer::tag('button', get_string('launchwizard', 'local_quessor'), ['type' => 'submit', 'class' => 'btn btn-primary']);
     echo html_writer::end_tag('form');
+    echo html_writer::div(
+        local_quessor_loading_panel(get_string('preparingactivity', 'local_quessor')),
+        'd-none',
+        ['id' => 'local-quessor-retry-loading'],
+    );
 }
 echo $OUTPUT->footer();

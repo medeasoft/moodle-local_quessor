@@ -11,6 +11,9 @@ export interface InstituteDto {
   subscriptionNextBillingAtForParam?: number | null;
   subscriptionLastPaymentAtForParam?: number | null;
   subscriptionAutoRenew?: boolean;
+  subscriptionScheduledPlanId?: string | null;
+  subscriptionScheduledIsYearly?: boolean | null;
+  subscriptionScheduledPlanAt?: number | null;
   paytrCardLast4?: string | null;
   contactEmail?: string | null;
 
