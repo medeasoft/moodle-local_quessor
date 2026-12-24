@@ -343,5 +343,10 @@ function xmldb_local_quessor_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026102120, 'local', 'quessor');
     }
 
+    if ($oldversion < 2026122400) {
+        // Refresh the native evaluation interface and bundled sources.
+        upgrade_plugin_savepoint(true, 2026122400, 'local', 'quessor');
+    }
+
     return true;
 }
