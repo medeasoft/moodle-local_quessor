@@ -7,6 +7,7 @@ export * from "./account";
 export * from "./auth";
 export * from "./institute";
 export * from "./notification";
+export * from "./contact";
 export * from "./course";
 export * from "./exam";
 export * from "./question";

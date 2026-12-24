@@ -1,5 +1,6 @@
 export const AuditEntityType = {
-  Answer: "Answer"
+  Answer: "Answer",
+  User: "User"
 } as const;
 
 export type AuditEntityType = (typeof AuditEntityType)[keyof typeof AuditEntityType];

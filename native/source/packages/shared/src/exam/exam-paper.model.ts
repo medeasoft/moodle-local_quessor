@@ -2,6 +2,7 @@ export interface ExamPaperFile {
     type: 'QUESTION' | 'ANSWER_KEY';
     key: string;
     pages: number;
+    name?: string;
 }
 
 export interface ExamPaperDto {

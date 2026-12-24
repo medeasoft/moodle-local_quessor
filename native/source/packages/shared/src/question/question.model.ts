@@ -7,6 +7,25 @@ export interface QuestionOptionDto {
   text: string;
 }
 
+export enum PointOrigin {
+  PRINTED = "printed",
+  RUBRIC = "rubric",
+  DISTRIBUTED = "distributed",
+  MANUAL = "manual",
+  UNKNOWN = "unknown"
+}
+
+export interface AnswerKeyReviewItem {
+  id: string;
+  sourceStartPage: number;
+  sourceLabel: string | null;
+  answer: string;
+  confidence: number;
+  candidateQuestionId: string | null;
+  status: "unresolved" | "bound" | "irrelevant";
+  boundQuestionId?: string | null;
+}
+
 export interface QuestionDto {
   id: string;
 
@@ -14,6 +33,8 @@ export interface QuestionDto {
   text: string;
   order: number;
   point: number;
+  pointOrigin?: PointOrigin;
+  requiresSourcePage?: boolean;
   type: QuestionType;
   options?: QuestionOptionDto[] | null;
   correctAnswer?: string | null;
@@ -23,6 +44,8 @@ export interface QuestionDto {
   parentId?: string | null;
   isGroup: boolean;
   label: string | null;
+  topic?: string | null;
+  sectionId?: string | null;
   parent?: QuestionDto | null;
   subQuestions?: QuestionDto[];
 

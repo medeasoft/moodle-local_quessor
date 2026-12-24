@@ -5,17 +5,27 @@ import { AnswerPaperDto } from "../answer-paper/answer-paper.model";
 
 export type EvaluationStatus = "not_started" | "in_progress" | "completed";
 
+export interface ExamSectionDto {
+  id: string;
+  title: string;
+  instructions?: string;
+}
+
 export interface ExamDto {
   id: string;
   title: string;
   maxScore: number;
   // settings?: any | null;
   targetLevel?: string;
+  topics?: string[];
+  sections?: ExamSectionDto[];
   examGradingInstructions?: string | null;
 
   feedbackLanguage: string;
   scoreIncrement: number;
 
+  groupedExamId?: string | null;
+  bookletCode?: string | null;
   courseId: string;
   course?: CourseDto;
 

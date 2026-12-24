@@ -3,7 +3,10 @@ import { z } from "zod";
 export const runEvaluationSchema = z
   .object({
     studentIds: z.array(z.string().trim().min(1).max(100)).max(1000).optional(),
-    bypassCache: z.boolean().optional()
+    bypassCache: z.boolean().optional(),
+    reviewFingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+    approveAutoPoints: z.boolean().optional(),
+    acknowledgeMissingAssessment: z.boolean().optional()
   })
   .strict()
   .superRefine((value, context) => {
@@ -14,19 +17,26 @@ export const runEvaluationSchema = z
 
 export type RunEvaluationDto = z.infer<typeof runEvaluationSchema>;
 
-export const extractAnswersBodySchema = z
-  .object({
-    uploadType: z.enum(["bulk", "student"]).default("bulk"),
-    studentId: z.string().uuid().optional()
-  })
-  .strict()
-  .superRefine((value, context) => {
-    if (value.uploadType === "student" && !value.studentId) {
-      context.addIssue({ code: "custom", path: ["studentId"], message: "studentId is required for student upload" });
-    }
-    if (value.uploadType === "bulk" && value.studentId) {
-      context.addIssue({ code: "custom", path: ["studentId"], message: "studentId is not allowed for bulk upload" });
-    }
-  });
+export type GradingPreflightIssueCode =
+  | "parent_points_mismatch" | "unresolved_answer_key" | "missing_objective_answer"
+  | "missing_source_page" | "target_points_mismatch" | "unmatched_student_pages"
+  | "missing_open_assessment";
 
-export type ExtractAnswersBodyDto = z.infer<typeof extractAnswersBodySchema>;
+export interface GradingPreflightIssue {
+  code: GradingPreflightIssueCode;
+  severity: "blocker" | "warning";
+  questionIds: string[];
+  detail: string;
+}
+
+export interface GradingPreflightDto {
+  examPaperId: string | null;
+  fingerprint: string;
+  autoPointsApproved: boolean;
+  requiresAutoPointApproval: boolean;
+  requiresMissingAssessmentAcknowledgement: boolean;
+  gradeablePoints: number;
+  targetPoints: number;
+  issues: GradingPreflightIssue[];
+  reviewItems: import("../question/question.model").AnswerKeyReviewItem[];
+}

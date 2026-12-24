@@ -7,6 +7,7 @@ export interface FlowLayerItem {
     student_name: string | null;
     pages: number[];
     ocr_student_id: string | null;
+    assigned_booklet_code?: string | null;
 }
 
 /** Exam PDF with flow_layer for evaluation UI. */
@@ -26,6 +27,17 @@ export interface UploadExamPdfResult {
     examPdfId: string;
     jobCount: number;
     immediateComplete?: boolean;
+}
+
+export interface StudentPdfExtractionStatus {
+    status: "pending" | "processing" | "completed" | "failed";
+    progress: number;
+    totalPages: number;
+    errorReason?: string;
+}
+
+export interface ExamStudentPdfExtractionStatus extends StudentPdfExtractionStatus {
+    examPdfId: string;
 }
 
 /**
@@ -108,12 +120,7 @@ export class ExtractStudentPagesService {
         examPdfId: string,
         config?: HttpRequestConfig
     ) {
-        return this.httpClient.get<{
-            status: "pending" | "processing" | "completed" | "failed";
-            progress: number;
-            totalPages: number;
-            errorReason?: string;
-        }>(
+        return this.httpClient.get<StudentPdfExtractionStatus>(
             `/exams/${examId}/ai/extract-student-pages/exam-pdfs/${examPdfId}/extraction-status`,
             config
         );

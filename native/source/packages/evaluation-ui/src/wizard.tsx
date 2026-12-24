@@ -17,6 +17,7 @@ import {
   type EvaluationWizardStep,
 } from "./core";
 import type { EvaluationServices } from "./services";
+import { isAnswerGraded } from "./answer-grading";
 
 export type FlowLayerItem = {
   student_id?: string | null;
@@ -49,6 +50,8 @@ export interface SharedEvaluationDataValue {
   hasStudentPages: boolean;
   previewStepIsFullyActive: boolean;
   completionStatus: EvaluationStepCompletion;
+  isCompletionReady: boolean;
+  hasCompletionError: boolean;
 }
 
 export interface SharedEvaluationWizardProviderProps {
@@ -81,13 +84,17 @@ export function SharedEvaluationWizardProvider({
 }: SharedEvaluationWizardProviderProps) {
   const wizardSteps = useMemo(() => Array.from(configuredSteps), [configuredSteps]);
   const pollStartedAt = useRef(Date.now());
-  const { data: exam, isLoading, error } = useQuery({
+  const { data: exam, isLoading, isFetching: examIsFetching, error, isError: examIsError } = useQuery({
     queryKey: ["exam", examId],
-    queryFn: async () => (await services.examService.GetById(examId)).data,
+    queryFn: async () => {
+      const response = await services.examService.GetById(examId);
+      if (response.error || !response.data) throw new Error(response.error?.errors?.[0] || "Could not load exam");
+      return response.data;
+    },
     enabled: Boolean(examId),
   });
 
-  const { data: questions = [] } = useQuery<QuestionDto[]>({
+  const { data: questions = [], isLoading: questionsLoading, isFetching: questionsFetching, isError: questionsError } = useQuery<QuestionDto[]>({
     queryKey: ["questions", examId],
     queryFn: async () => {
       const query = qs.stringify(
@@ -95,17 +102,21 @@ export function SharedEvaluationWizardProvider({
         { allowDots: true },
       );
       const response = await services.questionService.GetAll(query);
+      if (response.error || !response.data) throw new Error(response.error?.errors?.[0] || "Could not load questions");
       return Array.isArray(response.data?.data) ? response.data.data : [];
     },
     enabled: Boolean(examId),
   });
 
-  const { data: hasStudentPagesData } = useQuery({
+  const { data: hasStudentPagesData, isLoading: hasStudentPagesLoading, isFetching: hasStudentPagesFetching, isError: hasStudentPagesError } = useQuery({
     queryKey: ["has-student-pages", examId],
-    queryFn: async () => {
-      const response = await services.extractStudentPagesService.getHasStudentPages(examId);
-      const value = (response as { data?: { hasStudentPages?: boolean }; hasStudentPages?: boolean }).data ?? response;
-      return Boolean((value as { hasStudentPages?: boolean }).hasStudentPages);
+    queryFn: async ({ signal }) => {
+      const response = await services.extractStudentPagesService.getHasStudentPages(examId, { signal });
+      const value = (response as { data?: { hasStudentPages?: boolean } }).data ?? response;
+      if (response.error || typeof (value as { hasStudentPages?: boolean }).hasStudentPages !== "boolean") {
+        throw new Error(response.error?.errors?.[0] || "Could not load student pages");
+      }
+      return (value as { hasStudentPages: boolean }).hasStudentPages;
     },
     enabled: Boolean(examId) && includeStudentPages,
     refetchInterval: (query) => {
@@ -115,12 +126,13 @@ export function SharedEvaluationWizardProvider({
   });
   const hasStudentPages = Boolean(hasStudentPagesData);
 
-  const { data: examPdfs = [] } = useQuery({
+  const { data: examPdfs = [], isLoading: examPdfsLoading, isFetching: examPdfsFetching, isError: examPdfsError } = useQuery({
     queryKey: ["exam-pdfs", examId],
-    queryFn: async (): Promise<ExamPdfWithFlowLayer[]> => {
-      const response = await services.extractStudentPagesService.getExamPdfs(examId);
+    queryFn: async ({ signal }): Promise<ExamPdfWithFlowLayer[]> => {
+      const response = await services.extractStudentPagesService.getExamPdfs(examId, { signal });
       const value = (response as { data?: ExamPdfWithFlowLayer[] }).data ?? response;
-      return Array.isArray(value) ? value : [];
+      if (response.error || !Array.isArray(value)) throw new Error(response.error?.errors?.[0] || "Could not load exam PDFs");
+      return value;
     },
     enabled: Boolean(examId) && includeStudentPages,
     refetchInterval: (query) => {
@@ -134,16 +146,17 @@ export function SharedEvaluationWizardProvider({
 
   const studentPagesReady = useMemo(() => {
     const flowItems = examPdfs.flatMap((pdf) => pdf.flow_layer ?? []);
-    if (flowItems.length === 0 || flowItems.some((item) => !item.student_uuid)) return false;
+    if (flowItems.length === 0) return false;
     const groupCountByStudent = new Map<string, number>();
     for (const item of flowItems) {
-      const studentId = item.student_uuid!;
+      if (!item.student_uuid) return false;
+      const studentId = item.student_uuid;
       groupCountByStudent.set(studentId, (groupCountByStudent.get(studentId) ?? 0) + 1);
     }
-    return Array.from(groupCountByStudent.values()).every((count) => count === 1);
+    return groupCountByStudent.size > 0 && Array.from(groupCountByStudent.values()).every((count) => count === 1);
   }, [examPdfs]);
 
-  const { data: answers = [] } = useQuery<AnswerDto[]>({
+  const { data: answers = [], isLoading: answersLoading, isFetching: answersFetching, isError: answersError } = useQuery<AnswerDto[]>({
     queryKey: ["answers", examId],
     queryFn: async () => {
       const query = qs.stringify(
@@ -151,6 +164,7 @@ export function SharedEvaluationWizardProvider({
         { allowDots: true },
       );
       const response = await services.answerService.GetAll(query);
+      if (response.error || !response.data) throw new Error(response.error?.errors?.[0] || "Could not load answers");
       return Array.isArray(response.data?.data) ? response.data.data : [];
     },
     enabled: Boolean(examId),
@@ -168,7 +182,7 @@ export function SharedEvaluationWizardProvider({
   );
   const gradableQuestionIds = useMemo(() => {
     const parentQuestionIds = new Set(questions.map((question) => question.parentId).filter(Boolean));
-    return questions.filter((question) => !parentQuestionIds.has(question.id)).map((question) => question.id);
+    return questions.filter((question) => !question.isGroup && !parentQuestionIds.has(question.id)).map((question) => question.id);
   }, [questions]);
   const previewStepIsFullyActive = useMemo(
     () => {
@@ -176,7 +190,7 @@ export function SharedEvaluationWizardProvider({
 
       const gradedQuestionIdsByStudent = new Map<string, Set<string>>();
       for (const answer of matchedAnswers) {
-        if (!answer.studentId || answer.pointFromAi == null) continue;
+        if (!answer.studentId || !isAnswerGraded(answer)) continue;
         const gradedQuestionIds = gradedQuestionIdsByStudent.get(answer.studentId) ?? new Set<string>();
         gradedQuestionIds.add(answer.questionId);
         gradedQuestionIdsByStudent.set(answer.studentId, gradedQuestionIds);
@@ -192,19 +206,41 @@ export function SharedEvaluationWizardProvider({
   const completionStatus = useMemo<EvaluationStepCompletion>(() => ({
     students: true,
     questions: questions.length > 0,
-    "evaluation-criteria": true,
+    "evaluation-criteria": questions.length > 0,
     "student-pages": hasStudentPages && studentPagesReady,
     preview: previewStepIsFullyActive,
     result: previewStepIsFullyActive,
   }), [hasStudentPages, previewStepIsFullyActive, questions.length, studentPagesReady]);
+  const isCompletionReady = ![
+    isLoading,
+    examIsFetching,
+    questionsLoading,
+    questionsFetching,
+    hasStudentPagesLoading,
+    hasStudentPagesFetching,
+    examPdfsLoading,
+    examPdfsFetching,
+    answersLoading,
+    answersFetching,
+  ].some(Boolean);
+  const hasCompletionError = examIsError || questionsError || hasStudentPagesError || examPdfsError || answersError;
 
   useEffect(() => {
     if (error) onDataError?.(error);
   }, [error, onDataError]);
 
+  const hasAnyGradedAnswer = useMemo(
+    () => matchedAnswers.some(isAnswerGraded),
+    [matchedAnswers],
+  );
   const canGoToStep = useCallback(
-    (step: EvaluationWizardStep) => canAccessEvaluationStepInFlow(step, currentStep, completionStatus, wizardSteps),
-    [completionStatus, currentStep, wizardSteps],
+    (step: EvaluationWizardStep) => {
+      if (step === "result" && (hasAnyGradedAnswer || exam?.evaluationStatus === "completed")) {
+        return true;
+      }
+      return canAccessEvaluationStepInFlow(step, currentStep, completionStatus, wizardSteps);
+    },
+    [completionStatus, currentStep, exam?.evaluationStatus, hasAnyGradedAnswer, wizardSteps],
   );
   const goToStep = useCallback((step: EvaluationWizardStep) => {
     if (!canGoToStep(step)) {
@@ -230,7 +266,9 @@ export function SharedEvaluationWizardProvider({
     hasStudentPages,
     previewStepIsFullyActive,
     completionStatus,
-  }), [answers, completionStatus, exam, hasStudentPages, isLoading, matchedAnswers, previewStepIsFullyActive, questions]);
+    isCompletionReady,
+    hasCompletionError,
+  }), [answers, completionStatus, exam, hasCompletionError, hasStudentPages, isCompletionReady, isLoading, matchedAnswers, previewStepIsFullyActive, questions]);
   const wizardValue = useMemo<SharedEvaluationWizardValue>(() => ({
     examId,
     exam,

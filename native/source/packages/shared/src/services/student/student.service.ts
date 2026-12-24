@@ -1,5 +1,5 @@
 import { IHttpClient, HttpRequestConfig } from "../../api";
-import { CreateStudentDto, UpdateStudentDto, StudentDto, BulkCreateStudentDto, BulkDeleteStudentDto, BulkMoveStudentDto, BulkCopyStudentDto } from "../../student";
+import { CreateStudentDto, UpdateStudentDto, StudentDto, BulkCreateStudentDto, BulkDeleteStudentDto, BulkMoveStudentDto, BulkCopyStudentDto, BulkUpdateStudentSectionDto } from "../../student";
 import { PagedResponse } from "@fullstack/shared/types";
 
 export class StudentService {
@@ -23,6 +23,10 @@ export class StudentService {
 
     async BulkCopy(dto: BulkCopyStudentDto, config?: HttpRequestConfig) {
         return this.httpClient.post<void>("/students/bulk-copy", dto, config);
+    }
+
+    async BulkUpdateSection(dto: BulkUpdateStudentSectionDto, config?: HttpRequestConfig) {
+        return this.httpClient.post<void>("/students/bulk-section", dto, config);
     }
 
     async GetAll(query?: string, config?: HttpRequestConfig) {

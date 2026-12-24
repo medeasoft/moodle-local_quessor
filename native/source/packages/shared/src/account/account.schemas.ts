@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+const optionalInstituteNameSchema = z
+  .union([
+    z.string().trim().min(2, "institute_update_name_length").max(100, "institute_update_name_length"),
+    z.string().trim().max(0)
+  ])
+  .optional();
+
 // Registration schema (with confirmPassword for frontend)
 export const registerSchema = z
   .object({
@@ -7,7 +14,8 @@ export const registerSchema = z
     password: z.string().min(6, "password_min"),
     confirmPassword: z.string().min(6, "password_min"),
     firstName: z.string().min(3, "firstname_min"),
-    lastName: z.string().min(3, "lastname_min")
+    lastName: z.string().min(3, "lastname_min"),
+    instituteName: optionalInstituteNameSchema
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "password_mismatch",
@@ -19,7 +27,13 @@ export const registerBackendSchema = z.object({
   email: z.string().email("email-validation"),
   password: z.string().min(6, "password_min"),
   firstName: z.string().min(3, "firstname_min"),
-  lastName: z.string().min(3, "lastname_min")
+  lastName: z.string().min(3, "lastname_min"),
+  instituteName: optionalInstituteNameSchema
+});
+
+export const completeRegistrationSchema = registerBackendSchema.extend({
+  challengeId: z.uuid(),
+  token: z.string().regex(/^\d{6}$/, "token_length")
 });
 
 export const updateProfileSchema = z.object({
@@ -29,6 +43,11 @@ export const updateProfileSchema = z.object({
 
 export const updateSecuritySettingsSchema = z.object({
   isTwoFactorEnabled: z.boolean()
+});
+
+export const notificationPreferencesSchema = z.object({
+  emailNotifications: z.boolean(),
+  pushNotifications: z.boolean()
 });
 
 // Alias for frontend compatibility
@@ -133,8 +152,10 @@ export const setPasswordSchema = z
 // Type exports
 export type RegisterDto = z.infer<typeof registerSchema>;
 export type RegisterBackendDto = z.infer<typeof registerBackendSchema>;
+export type CompleteRegistrationDto = z.infer<typeof completeRegistrationSchema>;
 export type UpdateProfileDto = z.infer<typeof updateProfileSchema>;
 export type UpdateSecuritySettingsDto = z.infer<typeof updateSecuritySettingsSchema>;
+export type NotificationPreferencesDto = z.infer<typeof notificationPreferencesSchema>;
 // Alias for frontend compatibility
 export type UpdateSecurityDto = UpdateSecuritySettingsDto;
 export type PasswordResetTokenDto = z.infer<typeof passwordResetTokenSchema>;

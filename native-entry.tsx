@@ -377,13 +377,25 @@ function MoodleEvaluationWizard({
 type QuestionDraft = {
   name: string;
   text: string;
-  order: number;
-  point: number;
+  order: string;
+  point: string;
   type: QuestionType;
   correctAnswer: string;
   criteria: string;
   contextText: string;
 };
+
+function draftOrderValue(value: string): number | null {
+  if (!/^\d+$/.test(value.trim())) return null;
+  const order = Number(value);
+  return order >= 1 ? order : null;
+}
+
+function draftPointValue(value: string): number | null {
+  if (!/^\d+(\.\d+)?$/.test(value.trim())) return null;
+  const point = Number(value);
+  return Number.isFinite(point) && point >= 0 ? point : null;
+}
 
 function mutationErrorMessage(error: unknown, fallback: string): string {
   return readErrorMessage(error, fallback);
@@ -465,12 +477,12 @@ function QuestionsStep({
   const [rubricUploadOpen, setRubricUploadOpen] = useState(false);
   const [openContexts, setOpenContexts] = useState<Set<string>>(new Set());
   const [rubricFile, setRubricFile] = useState<File | null>(null);
-  const [rubricPage, setRubricPage] = useState(1);
+  const [rubricPage, setRubricPage] = useState("1");
   const [draft, setDraft] = useState<QuestionDraft>({
     name: "",
     text: "",
-    order: 1,
-    point: 0,
+    order: "1",
+    point: "0",
     type: QuestionType.ESSAY,
     correctAnswer: "",
     criteria: "",
@@ -499,10 +511,10 @@ function QuestionsStep({
       const response = await services.questionService.getExtractionStatus(wizard.examId, questionExtractionPaperId!);
       return response.data;
     },
-    enabled: data.questions.length === 0 && Boolean(questionExtractionPaperId),
+    enabled: Boolean(questionExtractionPaperId),
     refetchInterval: (query) => {
       const status = query.state.data?.status;
-      return status === "completed" || status === "failed" ? false : 2000;
+      return status === "completed" || status === "partial" || status === "failed" ? false : 2000;
     }
   });
   const extractionStatus = extractionStatusQuery.data?.status;
@@ -510,7 +522,7 @@ function QuestionsStep({
   // could be created. With no paper id there is nothing to poll, so show the
   // actionable no-questions/retry state instead of an endless spinner.
   const extractionFinished =
-    !questionExtractionPaperId || extractionStatus === "completed" || extractionStatus === "failed";
+    !questionExtractionPaperId || extractionStatus === "completed" || extractionStatus === "partial" || extractionStatus === "failed";
   useEffect(() => {
     if (data.questions.length > 0 || extractionFinished) return;
     const timer = window.setInterval(() => {
@@ -520,18 +532,38 @@ function QuestionsStep({
   }, [client, data.questions.length, extractionFinished, wizard.examId]);
 
   useEffect(() => {
-    if (extractionStatus === "completed") {
+    if (extractionStatus === "completed" || extractionStatus === "partial") {
       void client.invalidateQueries({ queryKey: ["questions", wizard.examId] });
     }
-  }, [client, extractionStatus, wizard.examId]);
+    if (extractionStatus === "partial") {
+      const summary = extractionStatusQuery.data?.pageSummary;
+      const title = safeNativeLabel(labels, "extractionPartial", "Question extraction completed partially");
+      const summaryTemplate = safeNativeLabel(
+        labels,
+        "extractionPartialSummary",
+        "Question pages: {questionSucceeded}/{questionTotal} succeeded; answer-key pages: {answerSucceeded}/{answerTotal} succeeded."
+      );
+      const message = summary
+        ? `${title}. ${summaryTemplate
+            .replace("{questionSucceeded}", String(summary.questions.succeeded))
+            .replace("{questionTotal}", String(summary.questions.total))
+            .replace("{answerSucceeded}", String(summary.answerKey.succeeded))
+            .replace("{answerTotal}", String(summary.answerKey.total))}`
+        : title;
+      setNotice({ kind: "error", text: message });
+    }
+  }, [client, extractionStatus, extractionStatusQuery.data, wizard.examId]);
 
   const update = useMutation({
     mutationFn: async () => {
+      const order = draftOrderValue(draft.order);
+      const point = draftPointValue(draft.point);
+      if (order == null || point == null) throw new Error(labels.questionSaveFailed);
       const response = await services.questionService.Update(editing!.id, {
         name: draft.name.trim(),
         text: draft.text.trim(),
-        order: Number(draft.order),
-        point: Number(draft.point),
+        order,
+        point,
         type: draft.type,
         correctAnswer: draft.correctAnswer.trim() || null,
         questionGradingInstructions: draft.criteria.trim() || null
@@ -555,10 +587,12 @@ function QuestionsStep({
 
   const generateAnswer = useMutation({
     mutationFn: async () => {
+      const point = draftPointValue(draft.point);
+      if (point == null) throw new Error(labels.aiAnswerFailed);
       const response = await services.questionService.generateAssessment({
         text: draft.text.trim(),
         type: draft.type,
-        point: Number(draft.point),
+        point,
         contextText: editing?.context?.text ?? null,
         generateCorrectAnswer: true,
         generateRubric: false,
@@ -591,7 +625,7 @@ function QuestionsStep({
       const response = await services.questionService.extractSingleQuestion(
         wizard.examId,
         rubricFile,
-        isPdf ? Math.max(1, Math.floor(rubricPage)) : undefined
+        isPdf ? Math.max(1, Math.floor(Number(rubricPage)) || 1) : undefined
       );
       if (response.error) throw new Error(response.error.errors?.[0] ?? labels.rubricExtractFailed);
       const rubric = response.data?.questionGradingInstructions?.trim();
@@ -602,7 +636,7 @@ function QuestionsStep({
       setDraft((current) => ({ ...current, criteria: rubric }));
       setRubricUploadOpen(false);
       setRubricFile(null);
-      setRubricPage(1);
+      setRubricPage("1");
       setNotice({ kind: "success", text: labels.rubricExtracted });
     },
     onError: (error) => setNotice({ kind: "error", text: mutationErrorMessage(error, labels.rubricExtractFailed) })
@@ -612,13 +646,13 @@ function QuestionsStep({
     setNotice(null);
     setRubricUploadOpen(false);
     setRubricFile(null);
-    setRubricPage(1);
+    setRubricPage("1");
     setEditing(question);
     setDraft({
       name: question.name,
       text: question.text,
-      order: Number(question.order),
-      point: Number(question.point),
+      order: String(question.order ?? ""),
+      point: String(question.point ?? ""),
       type: question.type,
       correctAnswer: question.correctAnswer ?? "",
       criteria: question.questionGradingInstructions ?? "",
@@ -821,21 +855,25 @@ function QuestionsStep({
               <label>
                 {labels.order}
                 <input
-                  type="number"
-                  min="1"
-                  step="1"
+                  type="text"
+                  inputMode="numeric"
                   value={draft.order}
-                  onChange={(event) => setDraft({ ...draft, order: Number(event.target.value) })}
+                  onChange={(event) => {
+                    const raw = event.target.value;
+                    if (raw === "" || /^\d+$/.test(raw)) setDraft({ ...draft, order: raw });
+                  }}
                 />
               </label>
               <label>
                 {labels.points}
                 <input
-                  type="number"
-                  min="0"
-                  step="0.1"
+                  type="text"
+                  inputMode="decimal"
                   value={draft.point}
-                  onChange={(event) => setDraft({ ...draft, point: Number(event.target.value) })}
+                  onChange={(event) => {
+                    const raw = event.target.value.replace(",", ".");
+                    if (raw === "" || /^\d*\.?\d*$/.test(raw)) setDraft({ ...draft, point: raw });
+                  }}
                 />
               </label>
               <label>
@@ -858,7 +896,7 @@ function QuestionsStep({
                 <button
                   type="button"
                   className="qev-button qev-button-ai"
-                  disabled={generateAnswer.isPending || draft.text.trim().length < 2}
+                  disabled={generateAnswer.isPending || draft.text.trim().length < 2 || draftPointValue(draft.point) == null}
                   onClick={() => generateAnswer.mutate()}
                 >
                   {generateAnswer.isPending ? labels.aiAnswerGenerating : labels.aiGenerateAnswer}
@@ -900,7 +938,12 @@ function QuestionsStep({
                 type="button"
                 className="qev-button qev-button-primary"
                 disabled={
-                  !draft.name.trim() || draft.text.trim().length < 2 || update.isPending || generateAnswer.isPending
+                  !draft.name.trim() ||
+                  draft.text.trim().length < 2 ||
+                  draftOrderValue(draft.order) == null ||
+                  draftPointValue(draft.point) == null ||
+                  update.isPending ||
+                  generateAnswer.isPending
                 }
                 onClick={() => update.mutate()}
               >
@@ -952,11 +995,13 @@ function QuestionsStep({
                     <label className="qev-native-pdf-page">
                       {labels.pdfPage}
                       <input
-                        type="number"
-                        min="1"
-                        step="1"
+                        type="text"
+                        inputMode="numeric"
                         value={rubricPage}
-                        onChange={(event) => setRubricPage(Math.max(1, Number(event.target.value) || 1))}
+                        onChange={(event) => {
+                          const raw = event.target.value;
+                          if (raw === "" || /^\d+$/.test(raw)) setRubricPage(raw);
+                        }}
                       />
                     </label>
                   )}
@@ -1036,6 +1081,7 @@ function CriteriaStep({ services, labels }: { services: EvaluationServices; labe
           <option value="tr">{labels.feedbackLanguageTr}</option>
           <option value="en">{labels.feedbackLanguageEn}</option>
           <option value="bg">{labels.feedbackLanguageBg}</option>
+          <option value="ka">{labels.feedbackLanguageKa}</option>
         </select>
       </label>
       {save.isError && (
@@ -1201,6 +1247,7 @@ function PreviewStep({
     setPageZoom(1);
     setIsPanningPages(false);
     pagePan.current = null;
+    setNotice(null);
   }, [selectedRow?.id]);
   useEffect(() => {
     const next: Record<string, AnswerDraft> = {};
@@ -1216,7 +1263,10 @@ function PreviewStep({
 
   const startAll = useMutation({
     mutationFn: startEvaluation,
-    onMutate: () => setGradingScope("all"),
+    onMutate: () => {
+      setNotice(null);
+      setGradingScope("all");
+    },
     onSuccess: async () => {
       setNotice(null);
       await Promise.all([
@@ -1235,12 +1285,38 @@ function PreviewStep({
   const reevaluate = useMutation({
     mutationFn: async () => {
       if (!selectedRow?.studentId) throw new Error(labels.studentPagesUnavailable);
-      const response = await services.evaluateStudentAnswersService.run(wizard.examId, selectedRow.studentId, true);
+      const preflightResponse = await services.evaluateStudentAnswersService.getPreflight(wizard.examId);
+      if (preflightResponse.error) {
+        throw new Error(preflightResponse.error.errors?.[0] ?? labels.evaluationStartFailed);
+      }
+      const preflight = preflightResponse.data;
+      const blockers = preflight?.issues.filter((issue) => issue.severity === "blocker") ?? [];
+      if (blockers.length > 0) {
+        throw new Error(blockers.map((issue) => issue.detail).join(". "));
+      }
+      const review = preflight
+        ? {
+            reviewFingerprint: preflight.fingerprint,
+            ...(preflight.requiresAutoPointApproval ? { approveAutoPoints: true } : {}),
+            ...(preflight.requiresMissingAssessmentAcknowledgement ? { acknowledgeMissingAssessment: true } : {})
+          }
+        : undefined;
+      const response = await services.evaluateStudentAnswersService.run(
+        wizard.examId,
+        selectedRow.studentId,
+        true,
+        undefined,
+        undefined,
+        review
+      );
       if (response.error) throw new Error(response.error.errors?.[0] ?? labels.evaluationStartFailed);
       if (!response.data?.count) throw new Error(labels.studentPagesUnavailable);
       return response.data;
     },
-    onMutate: () => selectedRow && setGradingScope(selectedRow.id),
+    onMutate: () => {
+      setNotice(null);
+      if (selectedRow) setGradingScope(selectedRow.id);
+    },
     onSuccess: async () => {
       setNotice(null);
       await client.invalidateQueries({ queryKey: ["evaluation-progress", wizard.examId] });

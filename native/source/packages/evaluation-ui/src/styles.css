@@ -48,7 +48,7 @@
 #local-quessor-app .qev-preview-stack { display:grid; gap:1rem; margin-top:1rem; }
 #local-quessor-app .qev-preview-header, .qev-preview-header { display:flex; justify-content:space-between; align-items:end; gap:1rem; padding-bottom:1rem; border-bottom:1px solid #e7e7ee; color:#1d1b24; }
 .dark #local-quessor-app .qev-preview-header, .dark .qev-preview-header { border-bottom-color: var(--border, #334155); color: var(--foreground, #f8fafc); }
-#local-quessor-app .qev-preview-header h2, .qev-preview-header h2 { margin:0; font-size:1.5rem; font-weight:700; letter-spacing:-.025em; }
+#local-quessor-app .qev-preview-header h2, .qev-preview-header h2 { margin:0; font-size:1.25rem; font-weight:700; letter-spacing:-.025em; }
 #local-quessor-app .qev-preview-header p, .qev-preview-header p { margin:.25rem 0 0; color:#72717d; font-size:.875rem; }
 .dark #local-quessor-app .qev-preview-header p, .dark .qev-preview-header p { color: var(--muted-foreground, #94a3b8); }
 #local-quessor-app .qev-preview-card, .qev-preview-card { overflow:hidden; border:1px solid #e7e7ee; border-radius:1rem; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.04); }
@@ -378,3 +378,56 @@
 @media (max-width:1100px) { #local-quessor-app .qev-evaluation-workspace { grid-template-columns:225px minmax(0,1fr); } #local-quessor-app .qev-evaluation-detail-grid { grid-template-columns:1fr; overflow:auto; } #local-quessor-app .qev-evaluation-pages, #local-quessor-app .qev-evaluation-answers { overflow:visible; } #local-quessor-app .qev-evaluation-pages { min-height:420px; border-right:0; border-bottom:1px solid var(--qev-border); } #local-quessor-app .qev-evaluation-pages>div, #local-quessor-app .qev-evaluation-answer-list { overflow:visible; } }
 @media (max-width:900px) { #local-quessor-app .qev-native-steps { grid-template-columns:repeat(3,minmax(0,1fr)); } #local-quessor-app .qev-native-one-page .qev-native-header { align-items:flex-start; flex-direction:column; } #local-quessor-app .qev-native-one-page-configuration { grid-template-columns:1fr; } #local-quessor-app .qev-native-page-group { grid-template-columns:1fr; } #local-quessor-app .qev-evaluation-summary { grid-template-columns:1fr 1fr; } #local-quessor-app .qev-evaluation-workspace { grid-template-columns:1fr; height:auto; } #local-quessor-app .qev-evaluation-students { max-height:360px; border-right:0; border-bottom:1px solid var(--qev-border); } #local-quessor-app .qev-evaluation-detail { min-height:760px; } }
 @media (max-width:600px) { #local-quessor-app .qev-native-steps { grid-template-columns:1fr; } #local-quessor-app .qev-native-one-page .qev-native-header, #local-quessor-app .qev-native-one-page-content { padding:.85rem; } #local-quessor-app .qev-native-overview { width:100%; } #local-quessor-app .qev-native-overview>div { min-width:0; } #local-quessor-app .qev-native-one-page-panel-body, #local-quessor-app .qev-native-one-page-evaluation { padding:.75rem; } #local-quessor-app .qev-native-question-table { max-height:432px; } #local-quessor-app .qev-native-content { padding:1rem; } #local-quessor-app .qev-native-edit-list>div { grid-template-columns:1fr auto; } #local-quessor-app .qev-native-editor-grid { grid-template-columns:1fr; } #local-quessor-app .qev-native-section-heading, #local-quessor-app .qev-evaluation-toolbar, #local-quessor-app .qev-evaluation-detail-header { align-items:flex-start; flex-direction:column; } #local-quessor-app .qev-evaluation-summary { grid-template-columns:1fr; } #local-quessor-app .qev-evaluation-detail-actions { justify-content:flex-start; } #local-quessor-app .qev-native-modal-backdrop { padding:.75rem; } #local-quessor-app .qev-native-publish-modal { max-height:calc(100vh - 1.5rem); padding:1rem; } #local-quessor-app .qev-native-publish-row { grid-template-columns:1fr auto; gap:.3rem .75rem; } #local-quessor-app .qev-native-publish-row span { grid-column:1/-1; } }
+
+/* Accessible touch targets, dark mode tokens, and reduced-motion support */
+#local-quessor-app .qev-native-question-modal>header button,
+#local-quessor-app .qev-native-upload-modal>header button,
+#local-quessor-app .qev-native-page-viewer>div button { min-width:2.5rem; min-height:2.5rem; }
+#local-quessor-app .qev-button:focus-visible,
+#local-quessor-app .qev-native-steps button:focus-visible,
+#local-quessor-app .qev-native-question-modal>header button:focus-visible,
+#local-quessor-app .qev-native-upload-modal>header button:focus-visible,
+#local-quessor-app .qev-native-page-viewer>div button:focus-visible { outline:2px solid var(--qev-primary, #5947dc); outline-offset:2px; }
+
+.dark #local-quessor-app,
+.dark #local-quessor-app .qev-native-wizard { --qev-primary: var(--primary, #7c6bf0); --qev-primary-soft: var(--accent, #272238); --qev-ink: var(--foreground, #f8fafc); --qev-muted: var(--muted-foreground, #94a3b8); --qev-border: var(--border, #334155); color: var(--qev-ink); }
+.dark #local-quessor-app .qev-shell,
+.dark #local-quessor-app .qev-native-wizard,
+.dark #local-quessor-app .qev-native-one-page { background: var(--background, #171520); border-color: var(--qev-border); }
+.dark #local-quessor-app .qev-card,
+.dark #local-quessor-app .qev-question,
+.dark #local-quessor-app .qev-native-header,
+.dark #local-quessor-app .qev-native-steps,
+.dark #local-quessor-app .qev-native-actions,
+.dark #local-quessor-app .qev-native-one-page-panel,
+.dark #local-quessor-app .qev-native-one-page-evaluation,
+.dark #local-quessor-app .qev-native-edit-list>div,
+.dark #local-quessor-app .qev-native-editor,
+.dark #local-quessor-app .qev-native-publish-modal,
+.dark #local-quessor-app .qev-native-publish-list,
+.dark #local-quessor-app .qev-native-upload-modal,
+.dark #local-quessor-app .qev-native-page-group,
+.dark #local-quessor-app .qev-evaluation-workspace,
+.dark #local-quessor-app .qev-evaluation-students-header,
+.dark #local-quessor-app .qev-evaluation-answer-card,
+.dark #local-quessor-app .qev-evaluation-answers>footer { background: var(--card, #1e1b29); border-color: var(--qev-border); color: var(--qev-ink); }
+.dark #local-quessor-app .qev-evaluation-students,
+.dark #local-quessor-app .qev-evaluation-answers,
+.dark #local-quessor-app .qev-table th,
+.dark #local-quessor-app .qev-native-question-table thead th,
+.dark #local-quessor-app .qev-native-setting-field { background: var(--muted, #272238); color: var(--qev-muted); }
+.dark #local-quessor-app .qev-native-editor input,
+.dark #local-quessor-app .qev-native-editor textarea,
+.dark #local-quessor-app .qev-native-editor select,
+.dark #local-quessor-app .qev-native-large-textarea,
+.dark #local-quessor-app .qev-native-page-group select,
+.dark #local-quessor-app .qev-native-inline-input,
+.dark #local-quessor-app .qev-table select,
+.dark #local-quessor-app .qev-evaluation-answer-card input,
+.dark #local-quessor-app .qev-evaluation-answer-card textarea { background: var(--background, #171520); border-color: var(--qev-border); color: var(--qev-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  #local-quessor-app *,
+  #local-quessor-app *::before,
+  #local-quessor-app *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

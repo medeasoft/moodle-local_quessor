@@ -11,6 +11,7 @@ export interface UserDto {
   isTwoFactorEnabled: boolean;
   roles: RoleDto[];
   socialAccounts: SocialAccountDto[];
+  instituteId?: string;
   institute: InstituteDto;
   isInstituteAdmin?: boolean;
   assignedCourseNames?: string[];

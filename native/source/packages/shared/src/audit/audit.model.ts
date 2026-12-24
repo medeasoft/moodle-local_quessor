@@ -29,10 +29,12 @@ export interface AuditLogQueryDto {
   pageSize?: number;
   entityType?: string;
   entityId?: string;
+  instituteId?: string;
   examId?: string;
   studentId?: string;
   questionId?: string;
   actorUserId?: string;
+  actorType?: "user" | "ai";
   from?: number;
   to?: number;
 }

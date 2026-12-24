@@ -1,17 +1,24 @@
 import { z } from "zod";
 
-export const loginSchema = z.object({
-  email: z.string().email("email-validation"),
-  password: z.string().min(6, "password_min")
-});
+export const loginSchema = z.preprocess(
+  (value) => value ?? {},
+  z.object({
+    email: z.string({ error: "email_required" }).min(1, "email_required").email("email-validation"),
+    password: z.string({ error: "password_required" }).min(1, "password_required").min(6, "password_min")
+  })
+);
 
-export const refreshSchema = z.object({
-  refreshToken: z.string().uuid("refresh_token_uuid")
-});
+export const refreshSchema = z
+  .object({
+    refreshToken: z.string().uuid("refresh_token_uuid").optional()
+  })
+  .optional();
 
-export const revokeSchema = z.object({
-  refreshToken: z.string().min(6, "refresh_token_required")
-});
+export const revokeSchema = z
+  .object({
+    refreshToken: z.string().min(6, "refresh_token_required").optional()
+  })
+  .optional();
 
 export const providerLoginSchema = z.object({
   token: z.string().min(1, "token_required"),

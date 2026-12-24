@@ -21,6 +21,7 @@ export function parseObjectivePercentage(value: string): number | null {
 export interface ObjectiveAssessmentQuestion {
   id: string;
   parentId?: string | null;
+  isGroup?: boolean;
   point: number;
   subQuestions?: ObjectiveAssessmentQuestion[];
 }
@@ -49,7 +50,7 @@ export function resolveQuestionObjectiveMappings(input: ObjectiveAssessmentQuest
   const questions = flattenObjectiveQuestions(input);
   const byId = new Map(questions.map((q) => [q.id, q]));
   const parents = new Set(questions.map((q) => q.parentId));
-  return questions.filter((q) => !parents.has(q.id)).flatMap((question) => {
+  return questions.filter((q) => !q.isGroup && !parents.has(q.id)).flatMap((question) => {
     let current: ObjectiveAssessmentQuestion | undefined = question;
     const visited = new Set<string>();
     while (current && !visited.has(current.id)) {
@@ -81,7 +82,7 @@ export function getObjectiveQuestionAllocations(
   const unmappedQuestionIds: string[] = [];
   let totalPoints = 0;
   let allocatedPoints = 0;
-  for (const question of questions.filter((q) => !parentIds.has(q.id))) {
+  for (const question of questions.filter((q) => !q.isGroup && !parentIds.has(q.id))) {
     const maxPoints = Number(question.point);
     if (!Number.isFinite(maxPoints) || maxPoints <= 0) continue;
     totalPoints += maxPoints;

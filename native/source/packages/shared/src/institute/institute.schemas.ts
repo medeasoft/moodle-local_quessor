@@ -13,7 +13,7 @@ export const createInstituteSchema = z
 
 export const updateInstituteSchema = z.object({
   name: z.string().min(2, "institute_update_name_length").max(100, "institute_update_name_length").optional(),
-  credit: z.number().int().min(0).optional(),
+  credit: z.number().min(0).optional(),
   contactEmail: optionalContactEmail
 });
 

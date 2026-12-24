@@ -54,6 +54,21 @@ export function canAccessEvaluationStepInFlow(
   return completion[steps[index - 1]];
 }
 
+export function getFirstIncompleteEvaluationStep(
+  completion: EvaluationStepCompletion,
+  steps: readonly EvaluationWizardStep[] = EVALUATION_WIZARD_STEPS
+): EvaluationWizardStep {
+  return steps.find((step) => !completion[step]) ?? steps[steps.length - 1] ?? "students";
+}
+
+export function getEvaluationEntryStep(
+  evaluationStatus: string | null | undefined,
+  completion: EvaluationStepCompletion,
+  steps: readonly EvaluationWizardStep[] = EVALUATION_WIZARD_STEPS
+): EvaluationWizardStep {
+  return evaluationStatus === "completed" ? "result" : getFirstIncompleteEvaluationStep(completion, steps);
+}
+
 export interface EvaluationNavigationAdapter {
   currentStep: EvaluationWizardStep;
   navigate(step: EvaluationWizardStep): void;

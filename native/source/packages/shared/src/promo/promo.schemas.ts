@@ -72,6 +72,7 @@ export const createPromoCampaignSchema = z
     sharedCode: z
       .string()
       .trim()
+      .max(32, "promo.code_max_length")
       .optional()
       .transform((value) => (value ? value.toUpperCase().replace(/\s+/g, "") : undefined))
   })

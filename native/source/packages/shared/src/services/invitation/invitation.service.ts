@@ -1,4 +1,5 @@
-import { AcceptInvitationDto, InviteUserDto, PendingInvitationDto } from "../../invitation";
+import { AcceptCurrentInvitationDto, AcceptInvitationDto, InvitationPreviewDto, InviteUserDto, InviteUserResponseDto, PendingInvitationDto } from "../../invitation";
+import { LoginResponseDto } from "../../auth";
 import { IHttpClient } from "../../api";
 import { HttpRequestConfig } from "../../api";
 
@@ -6,11 +7,11 @@ export class InvitationService {
   constructor(private readonly httpClient: IHttpClient) { }
 
   async InviteUserToMyInstitute(dto: InviteUserDto, config?: HttpRequestConfig) {
-    return this.httpClient.post<void>("/invitation/institute/me/invite", dto, config);
+    return this.httpClient.post<InviteUserResponseDto>("/invitation/institute/me/invite", dto, config);
   }
 
   async InviteUser(instituteId: string, dto: InviteUserDto, config?: HttpRequestConfig) {
-    return this.httpClient.post<void>(`/invitation/institute/${instituteId}/invite`, dto, config);
+    return this.httpClient.post<InviteUserResponseDto>(`/invitation/institute/${instituteId}/invite`, dto, config);
   }
 
   async GetPendingInvitationsForMyInstitute(config?: HttpRequestConfig) {
@@ -30,14 +31,22 @@ export class InvitationService {
   }
 
   async ResendInvitationForMyInstitute(id: string, config?: HttpRequestConfig) {
-    return this.httpClient.post<void>(`/invitation/institute/me/${id}/resend`, {}, config);
+    return this.httpClient.post<InviteUserResponseDto>(`/invitation/institute/me/${id}/resend`, {}, config);
   }
 
   async ResendInvitation(instituteId: string, id: string, config?: HttpRequestConfig) {
-    return this.httpClient.post<void>(`/invitation/institute/${instituteId}/${id}/resend`, {}, config);
+    return this.httpClient.post<InviteUserResponseDto>(`/invitation/institute/${instituteId}/${id}/resend`, {}, config);
   }
 
   async AcceptInvitation(dto: AcceptInvitationDto, config?: HttpRequestConfig) {
     return this.httpClient.post("/invitation/accept", dto, config);
+  }
+
+  async AcceptCurrentInvitation(dto: AcceptCurrentInvitationDto, config?: HttpRequestConfig) {
+    return this.httpClient.post<LoginResponseDto>("/invitation/accept-current", dto, config);
+  }
+
+  async PreviewInvitation(token: string, config?: HttpRequestConfig) {
+    return this.httpClient.get<InvitationPreviewDto>(`/invitation/preview?token=${encodeURIComponent(token)}`, config);
   }
 }

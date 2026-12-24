@@ -13,6 +13,7 @@ export type ExamDesignIssueType =
   | "subquestion_imbalance";
 export type ActionHorizon = "next_lecture" | "this_week" | "next_exam";
 export type DifficultyLevel = "easy" | "moderate" | "hard" | "very_hard";
+export type AnalysisMode = "model" | "statistics";
 
 export interface ClassScoreBand {
   id: ScoreBandId;
@@ -34,10 +35,12 @@ export interface CommonMisconception {
   affectedCount: number;
   totalCount: number;
   frequencyPct: number;
+  imperfectCount?: number;
   description: string;
   wrongModel?: string;
   evidenceSnippet?: string;
   quartilePattern: QuartilePattern;
+  questionNumbers?: number[];
 }
 
 export interface LearningObjectiveInsight {
@@ -98,6 +101,7 @@ export interface QuestionRecommendationItem {
 export interface InstructorRecommendationDto {
   examId: string;
   generatedAt: string;
+  analysisMode?: AnalysisMode;
   summary: string;
   classSnapshot: ClassSnapshot;
   commonMisconceptions: CommonMisconception[];

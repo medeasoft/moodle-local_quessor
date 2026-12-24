@@ -11,7 +11,7 @@ export const auditLogQuerySchema = z.preprocess(
         processed[key] = Number(processed[key]);
       }
     }
-    for (const key of ["entityType", "entityId", "examId", "studentId", "questionId", "actorUserId"]) {
+    for (const key of ["entityType", "entityId", "instituteId", "examId", "studentId", "questionId", "actorUserId", "actorType"]) {
       if (processed[key] === "") processed[key] = undefined;
     }
 
@@ -20,12 +20,14 @@ export const auditLogQuerySchema = z.preprocess(
   z.object({
     page: z.number().int().min(1).optional().default(1),
     pageSize: z.number().int().min(1).max(100).optional().default(25),
-    entityType: z.enum([AuditEntityType.Answer]).optional(),
+    entityType: z.enum([AuditEntityType.Answer, AuditEntityType.User]).optional(),
     entityId: z.string().uuid().optional(),
+    instituteId: z.string().uuid().optional(),
     examId: z.string().uuid().optional(),
     studentId: z.string().uuid().optional(),
     questionId: z.string().uuid().optional(),
     actorUserId: z.string().uuid().optional(),
+    actorType: z.enum(["user", "ai"]).optional(),
     from: z.number().int().optional().nullable(),
     to: z.number().int().optional().nullable()
   })

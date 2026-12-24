@@ -8,6 +8,7 @@ export interface StudentDto {
     email?: string | null;
     primaryId: string;
     secondaryId?: string | null;
+    section?: string | null;
 
     courseId: string;
     course?: CourseDto;

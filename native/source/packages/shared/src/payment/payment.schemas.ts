@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../common/locales";
 
 export const checkoutPaymentSchema = z.object({
     idempotencyKey: z.string().uuid().optional(),
@@ -9,7 +10,7 @@ export const checkoutPaymentSchema = z.object({
     cvc: z.string().max(4, "invalid_cvc").optional().or(z.literal("")),
     packageId: z.number(),
     quantity: z.number().int().min(1, "invalid_quantity").max(100, "invalid_quantity"),
-    locale: z.enum(["en", "tr", "de", "fr", "es", "bg"]).default("en").optional(),
+    locale: z.enum(SUPPORTED_LOCALES).default(DEFAULT_LOCALE).optional(),
     promoCode: z.string().trim().max(32).optional().or(z.literal("")),
 
     // fatura bilgileri
@@ -27,7 +28,7 @@ export const checkoutPaymentSchema = z.object({
     firmaAdi: z.string().trim()
         .min(2, "invalid_firma_adi").max(100, "invalid_firma_adi").or(z.literal(""))
         .optional(),
-}).superRefine((data, ctx) => {
+}).strict().superRefine((data, ctx) => {
     if (data.invoiceType === "CORPORATE") {
         if (!data.vknOrTckn || data.vknOrTckn.length < 10) {
             ctx.addIssue({
@@ -62,7 +63,7 @@ export const subscribePaymentSchema = z.object({
     isYearly: z.boolean(),
     autoRenew: z.boolean().default(false),
     earlyRenewal: z.boolean().optional(),
-    locale: z.enum(["en", "tr", "de", "fr", "es", "bg"]).default("en").optional(),
+    locale: z.enum(SUPPORTED_LOCALES).default(DEFAULT_LOCALE).optional(),
     promoCode: z.string().trim().max(32).optional().or(z.literal("")),
 
     // fatura bilgileri
@@ -80,7 +81,7 @@ export const subscribePaymentSchema = z.object({
     firmaAdi: z.string().trim()
         .min(2, "invalid_firma_adi").max(100, "invalid_firma_adi").or(z.literal(""))
         .optional(),
-}).superRefine((data, ctx) => {
+}).strict().superRefine((data, ctx) => {
     if (data.invoiceType === "CORPORATE") {
         if (!data.vknOrTckn || data.vknOrTckn.length < 10) {
             ctx.addIssue({

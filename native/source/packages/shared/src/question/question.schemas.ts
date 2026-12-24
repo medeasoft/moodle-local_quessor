@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { feedbackLanguageSchema } from "../exam/exam.schemas";
-import { QuestionType } from "./question.model";
+import { PointOrigin, QuestionType } from "./question.model";
 
 export const questionOptionSchema = z.object({
   option: z.string().trim().min(1, "question_option_key_min").max(50),
@@ -12,6 +12,7 @@ export const createQuestionSchema = z.object({
   text: z.string().min(2, "question_text_min"),
   order: z.coerce.number().int().min(1, "question_order_min"),
   point: z.coerce.number().min(0, "question_point_value_min"),
+  requiresSourcePage: z.boolean().optional(),
   type: z.enum(QuestionType),
   options: z.array(questionOptionSchema).optional().nullable(),
   correctAnswer: z.string().optional().nullable(),
@@ -21,7 +22,9 @@ export const createQuestionSchema = z.object({
   contextId: z.string().uuid().optional().nullable(),
   parentId: z.string().uuid().optional().nullable(),
   isGroup: z.boolean().default(false),
-  label: z.string().optional().nullable()
+  label: z.string().optional().nullable(),
+  topic: z.string().trim().max(100).optional().nullable(),
+  sectionId: z.uuid().nullable().optional()
 });
 
 export const updateQuestionSchema = z.object({
@@ -29,6 +32,7 @@ export const updateQuestionSchema = z.object({
   text: z.string().min(2, "question_text_min").optional(),
   order: z.coerce.number().int().min(1, "question_order_min").optional(),
   point: z.coerce.number().min(0, "question_point_min").optional(),
+  requiresSourcePage: z.boolean().optional(),
   type: z.enum(QuestionType).optional(),
   options: z.array(questionOptionSchema).optional().nullable(),
   correctAnswer: z.string().optional().nullable(),
@@ -36,7 +40,9 @@ export const updateQuestionSchema = z.object({
   contextId: z.string().uuid().optional().nullable(),
   parentId: z.string().uuid().optional().nullable(),
   isGroup: z.boolean().optional(),
-  label: z.string().optional().nullable()
+  label: z.string().optional().nullable(),
+  topic: z.string().trim().max(100).optional().nullable(),
+  sectionId: z.uuid().nullable().optional()
 });
 
 export const rubricDetailSchema = z.enum(["concise", "detailed", "point_based"]);
@@ -62,10 +68,29 @@ export const generateQuestionAssessmentSchema = z
     path: ["generateCorrectAnswer"]
   });
 
+export const suggestQuestionTopicsSchema = z.object({
+  onlyMissing: z.boolean().default(false)
+});
+
+export const applyQuestionTopicsSchema = z.object({
+  assignments: z
+    .array(z.object({ questionId: z.uuid(), topic: z.string().trim().min(1).max(100) }))
+    .min(1)
+    .max(1000)
+});
+
 export type CreateQuestionDto = z.infer<typeof createQuestionSchema>;
 export type UpdateQuestionDto = z.infer<typeof updateQuestionSchema>;
 export type GenerateQuestionAssessmentDto = z.infer<typeof generateQuestionAssessmentSchema>;
 export type RubricDetail = z.infer<typeof rubricDetailSchema>;
+export type SuggestQuestionTopicsDto = z.input<typeof suggestQuestionTopicsSchema>;
+export type ApplyQuestionTopicsDto = z.infer<typeof applyQuestionTopicsSchema>;
+
+export interface QuestionTopicSuggestionDto {
+  questionId: string;
+  topic: string;
+  reason?: string;
+}
 
 export interface GeneratedQuestionAssessmentDto {
   correctAnswer?: string;

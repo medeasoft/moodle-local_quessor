@@ -2,11 +2,13 @@ import { IHttpClient } from "../../api/http-client.interface";
 import { HttpRequestConfig } from "../../api";
 import {
   RegisterDto,
+  CompleteRegistrationDto,
   UpdateProfileDto,
   UpdateSecurityDto,
   LinkProviderDto,
   SocialAccountDto,
-  UserDto
+  UserDto,
+  NotificationPreferencesDto
 } from "../../account";
 
 export class AccountService {
@@ -14,6 +16,14 @@ export class AccountService {
 
   async Register(dto: RegisterDto, config?: HttpRequestConfig) {
     return this.httpClient.post<UserDto>("/account/register", dto, config);
+  }
+
+  async RequestRegistrationCode(email: string, config?: HttpRequestConfig) {
+    return this.httpClient.post<{ challengeId: string }>("/account/register/code", { email }, config);
+  }
+
+  async CompleteRegistration(dto: CompleteRegistrationDto, config?: HttpRequestConfig) {
+    return this.httpClient.post<{ email: string }>("/account/register/complete", dto, config);
   }
 
   async GetProfile(config?: HttpRequestConfig) {
@@ -26,6 +36,14 @@ export class AccountService {
 
   async UpdateSecuritySettings(dto: UpdateSecurityDto, config?: HttpRequestConfig) {
     return this.httpClient.put<UserDto>("/account/security-settings", dto, config);
+  }
+
+  async GetNotificationPreferences(config?: HttpRequestConfig) {
+    return this.httpClient.get<NotificationPreferencesDto>("/account/notification-preferences", config);
+  }
+
+  async UpdateNotificationPreferences(dto: NotificationPreferencesDto, config?: HttpRequestConfig) {
+    return this.httpClient.put<NotificationPreferencesDto>("/account/notification-preferences", dto, config);
   }
 
   async DeleteAccount(config?: HttpRequestConfig) {

@@ -3,6 +3,7 @@ export * from "./auth";
 export * from "./role";
 export * from "./user";
 export * from "./notification";
+export * from "./contact/contact.service";
 export * from "./institute";
 export * from "./course";
 export * from "./exam";

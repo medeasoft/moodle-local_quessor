@@ -9,6 +9,19 @@ export const updateUserSchema = z.object({
   role: z.enum([InvitationRoleType.TEACHER, InvitationRoleType.INSTITUTE_ADMIN]).optional()
 });
 
+export const transferUserSchema = z.object({
+  userId: z.string().uuid(),
+  role: z.enum([InvitationRoleType.TEACHER, InvitationRoleType.INSTITUTE_ADMIN])
+});
+
+export interface TransferableUserOptionDto {
+  id: string;
+  fullName: string;
+  email: string;
+  instituteId: string;
+  instituteName: string;
+}
+
 export const registerDeviceSchema = z.object({
   fcmToken: z.string().min(1, "fcm_token_required"),
   deviceType: z.string().optional()
@@ -28,6 +41,7 @@ export const createSystemUserSchema = createUserSchema.extend({
 
 // Type exports
 export type UpdateUserDto = z.infer<typeof updateUserSchema>;
+export type TransferUserDto = z.infer<typeof transferUserSchema>;
 export type CreateUserDto = z.infer<typeof createUserSchema>;
 export type CreateSystemUserDto = z.infer<typeof createSystemUserSchema>;
 export type RegisterDeviceDto = z.infer<typeof registerDeviceSchema>;

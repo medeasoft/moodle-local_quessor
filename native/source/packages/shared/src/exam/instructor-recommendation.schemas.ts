@@ -39,10 +39,12 @@ export const commonMisconceptionSchema: z.ZodType<CommonMisconception> = z.objec
   affectedCount: z.number().int().nonnegative(),
   totalCount: z.number().int().nonnegative(),
   frequencyPct: z.number(),
+  imperfectCount: z.number().int().nonnegative().optional(),
   description: z.string(),
   wrongModel: z.string().optional(),
   evidenceSnippet: z.string().optional(),
-  quartilePattern: quartilePatternSchema
+  quartilePattern: quartilePatternSchema,
+  questionNumbers: z.array(z.number().int()).min(1).optional()
 });
 
 export const learningObjectiveInsightSchema: z.ZodType<LearningObjectiveInsight> = z.object({
@@ -108,6 +110,7 @@ export const questionRecommendationItemSchema: z.ZodType<QuestionRecommendationI
 export const instructorRecommendationSchema: z.ZodType<InstructorRecommendationDto> = z.object({
   examId: z.string(),
   generatedAt: z.string(),
+  analysisMode: z.enum(["model", "statistics"]).optional(),
   summary: z.string(),
   classSnapshot: classSnapshotSchema,
   commonMisconceptions: z.array(commonMisconceptionSchema),

@@ -20,7 +20,8 @@ export const createStudentSchema = z.object({
 
     primaryId: z.string().min(1, "student_primary_id_required"),
     secondaryId: z.string().optional().nullable(),
-    courseId: z.uuid("course_uuid_invalid")
+    section: z.string().trim().max(100, "student_section_max").optional().nullable(),
+    courseId: z.string({ error: "course_required" }).min(1, "course_required").uuid("course_uuid_invalid")
 });
 
 export const updateStudentSchema = z.object({
@@ -42,12 +43,13 @@ export const updateStudentSchema = z.object({
         .optional(),
 
     primaryId: z.string().min(1, "student_primary_id_required"),
-    secondaryId: z.string().optional().nullable()
+    secondaryId: z.string().optional().nullable(),
+    section: z.string().trim().max(100, "student_section_max").optional().nullable()
 });
 
 export const bulkCreateStudentSchema = z.object({
     students: z.array(createStudentSchema).min(1, "students_array_min"),
-    courseId: z.uuid("course_uuid_invalid")
+    courseId: z.string({ error: "course_required" }).min(1, "course_required").uuid("course_uuid_invalid")
 })
 
 export const bulkDeleteStudentSchema = z.object({
@@ -56,12 +58,17 @@ export const bulkDeleteStudentSchema = z.object({
 
 export const bulkMoveStudentSchema = z.object({
     ids: z.array(z.string().uuid()).min(1, "ids_array_min"),
-    targetCourseId: z.string().uuid("course_uuid_invalid")
+    targetCourseId: z.string({ error: "course_required" }).min(1, "course_required").uuid("course_uuid_invalid")
 });
 
 export const bulkCopyStudentSchema = z.object({
     ids: z.array(z.string().uuid()).min(1, "ids_array_min"),
-    targetCourseId: z.string().uuid("course_uuid_invalid")
+    targetCourseId: z.string({ error: "course_required" }).min(1, "course_required").uuid("course_uuid_invalid")
+});
+
+export const bulkUpdateStudentSectionSchema = z.object({
+    ids: z.array(z.string().uuid()).min(1, "ids_array_min"),
+    section: z.string().trim().max(100, "student_section_max").optional().nullable()
 });
 
 export type CreateStudentDto = z.infer<typeof createStudentSchema>;
@@ -70,3 +77,4 @@ export type BulkCreateStudentDto = z.infer<typeof bulkCreateStudentSchema>;
 export type BulkDeleteStudentDto = z.infer<typeof bulkDeleteStudentSchema>;
 export type BulkMoveStudentDto = z.infer<typeof bulkMoveStudentSchema>;
 export type BulkCopyStudentDto = z.infer<typeof bulkCopyStudentSchema>;
+export type BulkUpdateStudentSectionDto = z.infer<typeof bulkUpdateStudentSectionSchema>;

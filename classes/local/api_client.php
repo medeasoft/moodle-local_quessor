@@ -86,6 +86,13 @@ class api_client {
         }
 
         debugging('Quessor API request failed (' . $httpcode . '): ' . $curlerror, DEBUG_DEVELOPER);
+        if (in_array($httpcode, [400, 409, 422], true) && $apierror !== '') {
+            $detail = trim((string)preg_replace('/\s+/', ' ', strip_tags($apierror)));
+            if ($detail !== '') {
+                $detail = function_exists('mb_substr') ? mb_substr($detail, 0, 300) : substr($detail, 0, 300);
+                throw new \moodle_exception('apierrordetail', 'local_quessor', '', $detail);
+            }
+        }
         throw new \moodle_exception('apierror', 'local_quessor', '', $httpcode);
     }
 
@@ -148,6 +155,12 @@ class api_client {
         $params = [];
         parse_str((string)$query, $params);
         $token = trim((string)($params['token'] ?? ''));
+        if ($token === '') {
+            $fragment = parse_url($url, PHP_URL_FRAGMENT);
+            $fragmentparams = [];
+            parse_str((string)$fragment, $fragmentparams);
+            $token = trim((string)($fragmentparams['token'] ?? ''));
+        }
         if ($token === '') {
             throw new \moodle_exception('configurationrequired', 'local_quessor');
         }
@@ -309,6 +322,10 @@ class api_client {
 
     /** Register the Moodle institution without accessing courses or students. */
     public function register_site(): void {
+        if ($this->should_skip_automated_test_registration()) {
+            return;
+        }
+
         $this->ensure_registered();
 
         // Retry metadata refreshes from cron if the API was unavailable during
@@ -362,8 +379,21 @@ class api_client {
         }
     }
 
+    private function should_skip_automated_test_registration(): bool {
+        $isautomatedtest = (defined('PHPUNIT_TEST') && PHPUNIT_TEST)
+            || (defined('BEHAT_SITE_RUNNING') && BEHAT_SITE_RUNNING);
+        if (!$isautomatedtest) {
+            return false;
+        }
+        $override = getenv('MOODLE_QUESSOR_API_URL');
+        return $override === false || trim($override) === '';
+    }
+
     private function ensure_registered(): void {
         if ($this->registered) {
+            return;
+        }
+        if ($this->should_skip_automated_test_registration()) {
             return;
         }
 
@@ -554,7 +584,9 @@ class api_client {
             'Accept: application/json',
         ];
         if ($signed) {
-            $canonical = $timestamp . '.' . $this->siteid . '.' . $methodupper . '.' . $normalizedpath;
+            $signedbody = is_string($postfields) ? $postfields : '';
+            $bodyhash = hash('sha256', $signedbody);
+            $canonical = $timestamp . '.' . $this->siteid . '.' . $methodupper . '.' . $normalizedpath . '.' . $bodyhash;
             $headers[] = 'X-Moodle-Site-Id: ' . $this->siteid;
             $headers[] = 'X-Moodle-Timestamp: ' . $timestamp;
             $headers[] = 'X-Moodle-Signature-Version: rsa-sha256';

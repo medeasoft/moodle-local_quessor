@@ -11,6 +11,59 @@ export interface AdminStatsDto {
   activityChart: ChartDataPoint[];
 }
 
+export const QUEUE_MONITOR_STATES = ["active", "waiting", "delayed", "failed", "completed"] as const;
+export type QueueMonitorState = (typeof QUEUE_MONITOR_STATES)[number];
+
+export interface QueueMonitorSnapshotDto {
+  checkedAt: number;
+  redis: { ok: boolean; latencyMs: number | null };
+  queues: QueueMonitorQueueDto[];
+  jobs: QueueMonitorJobDto[];
+}
+
+export interface QueueMonitorQueueDto {
+  name: string;
+  workers: number | null;
+  counts: Record<QueueMonitorState, number> | null;
+}
+
+export interface QueueMonitorJobDto {
+  id: string;
+  queue: string;
+  name: string;
+  fileType: "QUESTION" | "ANSWER_KEY" | null;
+  actorName: string | null;
+  source: "moodle" | null;
+  instituteName: string | null;
+  examId: string | null;
+  examTitle: string | null;
+  time: number;
+  failure: QueueMonitorFailureDto | null;
+}
+
+export type QueueMonitorFailureReason =
+  | "invalidJob"
+  | "invalidResponse"
+  | "providerRejected"
+  | "providerBilling"
+  | "rateLimited"
+  | "timeout"
+  | "stalled"
+  | "creditReservation"
+  | "document"
+  | "recipient"
+  | "unknown";
+
+export interface QueueMonitorFailureDto {
+  reason: QueueMonitorFailureReason;
+  code: string | null;
+  attemptsMade: number;
+  maxAttempts: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+  page: number | null;
+}
+
 export interface InstituteStatsDto {
   totalCourses: number;
   totalExams: number;

@@ -9,6 +9,7 @@ export interface QuestionGenerationDto {
   options: {
     questionTypesBreakdown: Record<QuestionType, number>;
     difficulty: "EASY" | "MEDIUM" | "HARD";
+    topic?: string | null;
     language: string;
     generateCorrectAnswer?: boolean;
     generateRubric?: boolean;

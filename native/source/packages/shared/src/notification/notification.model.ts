@@ -9,6 +9,7 @@ export interface NotificationDto {
   id: string;
   title: string;
   content: string;
+  link?: string | null;
   channels: NotificationChannel[];
   isForAllUser: boolean;
   userIds?: string[];

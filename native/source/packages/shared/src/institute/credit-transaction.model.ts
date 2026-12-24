@@ -26,6 +26,9 @@ export enum CreditTransactionType {
 
   /** Credit granted by a referral reward */
   REFERRAL = 6,
+
+  /** Platform-admin adjustment recorded in the credit grant ledger */
+  ADMIN = 7,
 }
 
 /** Frontend-facing credit transaction record (matches backend CreditTransaction entity). */

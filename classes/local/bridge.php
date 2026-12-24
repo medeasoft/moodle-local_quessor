@@ -37,7 +37,19 @@ final class bridge {
             'moodleUserLastName' => $USER->lastname,
             'isMoodleAdmin' => self::is_billing_admin(),
             'feedbackLanguage' => self::feedback_language(),
+            'uiLocale' => self::ui_locale(),
         ];
+    }
+
+    public static function ui_locale(): string {
+        $language = strtolower(str_replace('_', '-', current_language()));
+        $language = explode('-', $language)[0];
+        foreach (['en', 'tr', 'de', 'fr', 'es', 'bg'] as $locale) {
+            if ($language === $locale) {
+                return $locale;
+            }
+        }
+        return 'en';
     }
 
     public static function feedback_language(): string {
